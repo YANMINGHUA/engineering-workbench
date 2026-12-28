@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工程计算与电机选型云端工作台</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Inter 字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- 引入 SheetJS 用于直接解析本地 Excel (.xlsx/.xls) 表格 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* 等宽数字，防止实时计算时跳动 */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* 隐藏 number input 默认箭头 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Logo 与标题 -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 shadow-inner">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight truncate">工程计算与电机选型云端工作台</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">扭矩计算 · 智能选型 · 多维单位换算 · 云端同步</p>
+        </div>
+      </div>
+
+      <!-- 云端连接状态指示 -->
+      <div id="cloudStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-medium shrink-0">
+        <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="cloudStatusText" class="text-slate-300">正在连接云端...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主标签页切换栏 -->
+  <div class="bg-white border-b border-slate-200 sticky top-16 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <nav class="flex space-x-1 sm:space-x-6 overflow-x-auto no-scrollbar" aria-label="功能模块">
+        <button data-tab="motor" class="tab-btn active-tab py-3.5 px-3 sm:px-2 text-sm font-medium border-b-2 border-blue-600 text-blue-700 flex items-center gap-2 whitespace-nowrap transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          电机扭矩计算与选型
+        </button>
+        <button data-tab="converter" class="tab-btn py-3.5 px-3 sm:px-2 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+          多维度单位换算器
+        </button>
+        <button data-tab="bearing" class="tab-btn py-3.5 px-3 sm:px-2 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+          深沟球轴承查询
+        </button>
+        <button data-tab="history" class="tab-btn py-3.5 px-3 sm:px-2 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+          </svg>
+          云端历史记录
+          <span id="historyCountBadge" class="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-600 font-semibold">0</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ==================== 模块一：电机扭矩计算与选型建议 ==================== -->
+    <section id="tab-motor" class="tab-panel">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左侧：参数输入面板 -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
+              工况参数输入
+            </h2>
+            <button id="btnResetMotor" type="button" class="text-xs text-slate-500 hover:text-blue-600 font-medium transition-colors">
+              清空数值
+            </button>
+          </div>
+
+          <div class="space-y-4">
+            <!-- 物体形状 -->
+            <div>
+              <label for="shapeSelect" class="block text-xs font-medium text-slate-600 mb-1.5">物体形状（绕中心轴转动）</label>
+              <select id="shapeSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="cylinder">实心圆柱体 / 圆盘 (I = 0.5·m·r²)</option>
+                <option value="ring">空心圆环 / 圆筒 (I = 0.5·m·(R²+r²))</option>
+                <option value="sphere">实心球体 (I = 0.4·m·r²)</option>
+                <option value="cuboid">长方体绕中心轴 (I = 1/12·m·(a²+b²))</option>
+              </select>
+            </div>
+
+            <!-- 质量 -->
+            <div>
+              <label for="massInput" class="block text-xs font-medium text-slate-600 mb-1.5">物体质量 m</label>
+              <div class="flex rounded-lg border border-slate-300 overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                <input id="massInput" type="number" step="any" min="0" value="0" class="flex-1 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:outline-none" />
+                <select id="massUnit" class="bg-slate-100 border-l border-slate-300 px-3 text-sm font-medium text-slate-700 focus:outline-none">
+                  <option value="g" selected>g</option>
+                  <option value="kg">kg</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 动态尺寸输入区 -->
+            <div id="dimRowPrimary">
+              <label id="dim1Label" for="dim1Input" class="block text-xs font-medium text-slate-600 mb-1.5">半径 r</label>
+              <div class="flex rounded-lg border border-slate-300 overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                <input id="dim1Input" type="number" step="any" min="0" value="0" class="flex-1 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:outline-none" />
+                <select id="dimUnit" class="bg-slate-100 border-l border-slate-300 px-3 text-sm font-medium text-slate-700 focus:outline-none">
+                  <option value="mm" selected>mm</option>
+                  <option value="cm">cm</option>
+                  <option value="m">m</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="dimRowSecondary" class="hidden">
+              <label id="dim2Label" for="dim2Input" class="block text-xs font-medium text-slate-600 mb-1.5">内半径 r</label>
+              <div class="flex rounded-lg border border-slate-300 overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                <input id="dim2Input" type="number" step="any" min="0" value="0" class="flex-1 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:outline-none" />
+                <span id="dim2UnitMirror" class="bg-slate-100 border-l border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-500">mm</span>
+              </div>
+            </div>
+
+            <!-- 目标转速 & 加速时间 -->
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label for="rpmInput" class="block text-xs font-medium text-slate-600 mb-1.5">目标转速 (RPM)</label>
+                <input id="rpmInput" type="number" step="any" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              </div>
+              <div>
+                <label for="timeInput" class="block text-xs font-medium text-slate-600 mb-1.5">加速时间 t (秒)</label>
+                <input id="timeInput" type="number" step="any" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              </div>
+            </div>
+
+            <!-- 安全系数 & 额外阻力矩 -->
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label for="sfInput" class="block text-xs font-medium text-slate-600 mb-1.5">安全系数 (SF)</label>
+                <input id="sfInput" type="number" step="0.1" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              </div>
+              <div>
+                <label for="frictionInput" class="block text-xs font-medium text-slate-600 mb-1.5">额外阻力矩 (N·m)</label>
+                <input id="frictionInput" type="number" step="any" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              </div>
+            </div>
+
+            <!-- 放置方式 -->
+            <div>
+              <label for="mountSelect" class="block text-xs font-medium text-slate-600 mb-1.5">放置与受力方式</label>
+              <select id="mountSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="vertical">垂直放置（重心在转轴上，主要关注轴向承重）</option>
+                <option value="horizontal_eccentric">水平偏心放置（需额外克服重力矩 m·g·L）</option>
+              </select>
+            </div>
+
+            <!-- 电机驱动特性（用于空载与负载转速掉速估算） -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="driveTypeSelect" class="block text-xs font-medium text-slate-600 mb-1.5">电机驱动与稳速特性</label>
+                <select id="driveTypeSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                  <option value="open_loop">普通直流有刷 / 开环无刷（线性掉速）</option>
+                  <option value="closed_loop">闭环无刷 / 步进 / 伺服（恒速无掉速）</option>
+                </select>
+              </div>
+              <div>
+                <label for="motorMarginRatio" class="block text-xs font-medium text-slate-600 mb-1.5">所选电机实际扭矩余量</label>
+                <select id="motorMarginRatio" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                  <option value="1.0">刚好卡在额定扭矩 (1× 额定，掉速约20%)</option>
+                  <option value="2.0" selected>常规留余量选型 (2× 额定，掉速约10%)</option>
+                  <option value="5.0">大余量选型 (≥5× 额定，掉速≤4%)</option>
+                  <option value="10.0">超大余量选型 (≥10× 额定，掉速≤2%)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 偏心距（仅水平偏心时显示） -->
+            <div id="eccentricRow" class="hidden">
+              <label for="eccentricInput" class="block text-xs font-medium text-slate-600 mb-1.5">重心偏心距 L (mm)</label>
+              <input id="eccentricInput" type="number" step="any" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              <p class="mt-1 text-[11px] text-amber-600">重力矩按最大水平力臂计算：Tg = m × 9.81 × L</p>
+            </div>
+
+            <!-- 保存至云端按钮 -->
+            <div class="pt-3 border-t border-slate-100">
+              <button id="btnOpenSaveModal" type="button" class="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                保存本次计算到云端记录
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：实时计算结果与智能选型建议 -->
+        <div class="lg:col-span-7 space-y-6">
+          
+          <!-- 运动学核心指标 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-xs font-medium text-slate-500">转动惯量 I</p>
+              <p id="resInertia" class="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">0.001800</p>
+              <p class="text-xs text-slate-400 mt-0.5">kg·m²</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-xs font-medium text-slate-500">目标角速度 ω</p>
+              <p id="resOmega" class="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">6.283</p>
+              <p class="text-xs text-slate-400 mt-0.5">rad/s</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-xs font-medium text-slate-500">角加速度 α</p>
+              <p id="resAlpha" class="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">6.283</p>
+              <p class="text-xs text-slate-400 mt-0.5">rad/s²</p>
+            </div>
+          </div>
+
+          <!-- 扭矩结果卡片 -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-slate-900 px-5 py-3.5 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">扭矩计算结果（多单位实时对照）</h3>
+              <span id="sfBadge" class="text-[11px] font-medium px-2 py-0.5 rounded bg-blue-600/30 text-blue-200 border border-blue-500/30">安全系数 2.0×</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-5 py-3 font-medium">项目</th>
+                    <th class="px-4 py-3 font-medium text-right">N·m</th>
+                    <th class="px-4 py-3 font-medium text-right">N·cm</th>
+                    <th class="px-4 py-3 font-medium text-right">kg·cm</th>
+                    <th class="px-5 py-3 font-medium text-right">oz·in</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  <tr class="hover:bg-slate-50/60">
+                    <td class="px-5 py-3.5 font-medium text-slate-700">理论最小扭矩</td>
+                    <td id="minNm" class="px-4 py-3.5 text-right font-semibold text-slate-900">0.0113</td>
+                    <td id="minNcm" class="px-4 py-3.5 text-right text-slate-700">1.13</td>
+                    <td id="minKgcm" class="px-4 py-3.5 text-right text-slate-700">0.115</td>
+                    <td id="minOzin" class="px-5 py-3.5 text-right text-slate-700">1.60</td>
+                  </tr>
+                  <tr class="bg-blue-50/60">
+                    <td class="px-5 py-4 font-semibold text-blue-900">推荐选型扭矩</td>
+                    <td id="recNm" class="px-4 py-4 text-right font-bold text-blue-700 text-base">0.0226</td>
+                    <td id="recNcm" class="px-4 py-4 text-right font-semibold text-blue-700">2.26</td>
+                    <td id="recKgcm" class="px-4 py-4 text-right font-semibold text-blue-700">0.231</td>
+                    <td id="recOzin" class="px-5 py-4 text-right font-semibold text-blue-700">3.20</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="px-5 py-2.5 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
+              <span>计算公式：T = I · α + Tf + Tg</span>
+              <span id="extraTorqueNote">当前无额外阻力矩与偏心重力矩</span>
+            </div>
+          </div>
+
+          <!-- 空载转速 vs 负载转速核算卡片 -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <span class="w-1.5 h-4 bg-indigo-600 rounded-full"></span>
+                空载转速 vs 负载转速核算（掉速修正）
+              </h3>
+              <span id="speedDropBadge" class="text-[11px] font-medium px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">线性特性 n = n₀(1 - T/T_stall)</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
+              <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+                <p class="text-[11px] text-slate-500">预期峰值掉速幅度</p>
+                <p id="resSpeedDropPct" class="mt-1 text-lg font-bold text-slate-900">10.0%</p>
+                <p id="resSpeedDropNote" class="text-[11px] text-slate-400 mt-0.5">按额定点20%掉速线性估算</p>
+              </div>
+              <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+                <p class="text-[11px] text-slate-500">若买标称 <span id="targetRpmMirror">60</span> RPM 电机</p>
+                <p id="resLoadedRpm" class="mt-1 text-lg font-bold text-amber-700">54.0 RPM</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">带载实际转速估算</p>
+              </div>
+              <div class="rounded-lg bg-indigo-50/70 border border-indigo-200 p-3">
+                <p class="text-[11px] text-indigo-700 font-medium">建议选购空载标称转速 n₀</p>
+                <p id="resNoLoadRpm" class="mt-1 text-lg font-bold text-indigo-700">66.7 RPM</p>
+                <p class="text-[11px] text-indigo-500 mt-0.5">补偿掉速后可达目标转速</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 智能选型建议卡片 -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2 mb-4">
+              <span class="w-1.5 h-5 bg-emerald-600 rounded-full"></span>
+              智能电机选型与机械结构建议
+            </h3>
+
+            <!-- 推荐电机列表 -->
+            <div id="motorRecommendations" class="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 结构提醒 -->
+            <div id="structuralAdvice" class="rounded-lg bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed space-y-1.5">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模块二：多维度工程单位换算器 ==================== -->
+    <section id="tab-converter" class="tab-panel hidden">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="flex flex-col md:flex-row">
+          <!-- 分类侧边栏 / 移动端顶部栏（含快速搜索框） -->
+          <div class="md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 p-3 flex flex-col gap-2.5 shrink-0">
+            <!-- 分类快速搜索框 -->
+            <div class="relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+              </svg>
+              <input id="convSearchInput" type="text" placeholder="搜索 30 个换算类别或单位..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+            </div>
+            <!-- 类别统计标签 -->
+            <div class="flex items-center justify-between px-1 text-[11px] text-slate-500">
+              <span>工程类别导航</span>
+              <span id="convTotalBadge" class="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 font-semibold">30</span>
+            </div>
+            <!-- 30 类别按钮列表 -->
+            <div id="convCatList" class="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto md:max-h-[540px] pr-0.5 pb-1 md:pb-0">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+          </div>
+
+          <!-- 右侧实时换算网格 -->
+          <div class="flex-1 p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 id="convTitle" class="text-base font-semibold text-slate-900">长度单位实时换算</h2>
+                  <span id="convBadge" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200"></span>
+                </div>
+                <p id="convSubtitle" class="text-xs text-slate-500 mt-0.5">在任意输入框中输入数值，其他单位将实时同步更新，点击右侧按钮可一键复制</p>
+              </div>
+              <button id="btnClearConv" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                清空数值
+              </button>
+            </div>
+
+            <!-- 复合类别子标签切换区（电气 / 电磁 / 流量） -->
+            <div id="convSubTabs" class="hidden mb-4 inline-flex flex-wrap gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 特殊说明提示条（如存储 1024 进制、硬度 ASTM E140、声音对数参考说明） -->
+            <div id="convNotice" class="hidden mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 flex items-start gap-2">
+              <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span id="convNoticeText"></span>
+            </div>
+
+            <div id="convGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模块三：深沟球轴承型号尺寸多条件查找 ==================== -->
+    <section id="tab-bearing" class="tab-panel hidden">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- 顶部标题与操作栏 -->
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-semibold text-slate-900">深沟球轴承型号尺寸对照表（多条件检索）</h2>
+              <span id="bearingCountBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">共 0 条</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">支持按型号、内径 d、外径 D、宽度 B、尺寸系列组合筛选，亦支持直接导入本地 CSV/表格补充数据</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="cursor-pointer px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-xs font-medium text-blue-700 flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              导入 Excel / CSV
+              <input id="bearingFileInput" type="file" accept=".xlsx,.xls,.csv,.txt" class="hidden" />
+            </label>
+            <button id="btnClearCustomBearings" type="button" class="hidden px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-xs font-medium text-slate-600 transition-colors">
+              清空导入
+            </button>
+            <button id="btnResetBearing" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors">
+              重置筛选
+            </button>
+          </div>
+        </div>
+
+        <!-- 多条件筛选面板 -->
+        <div class="p-5 border-b border-slate-200 bg-white">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+            <!-- 型号关键词 -->
+            <div class="lg:col-span-2">
+              <label for="bModelInput" class="block text-xs font-medium text-slate-600 mb-1">轴承型号关键词</label>
+              <input id="bModelInput" type="text" placeholder="如：608、6204、6001..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+            </div>
+
+            <!-- 尺寸系列 -->
+            <div>
+              <label for="bSeriesSelect" class="block text-xs font-medium text-slate-600 mb-1">尺寸系列</label>
+              <select id="bSeriesSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="all">全部系列</option>
+                <option value="mini">微型系列 (60x/62x/63x/68x/69x)</option>
+                <option value="618">超轻系列 (618 / 6800)</option>
+                <option value="619">特轻系列 (619 / 6900)</option>
+                <option value="60">轻窄系列 (6000)</option>
+                <option value="62">轻宽系列 (6200)</option>
+                <option value="63">中宽系列 (6300)</option>
+                <option value="64">重宽系列 (6400)</option>
+              </select>
+            </div>
+
+            <!-- 内径 d -->
+            <div>
+              <label for="bInnerInput" class="block text-xs font-medium text-slate-600 mb-1">内径 d (mm)</label>
+              <input id="bInnerInput" type="text" placeholder="如 8 或 10-30" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+            </div>
+
+            <!-- 外径 D -->
+            <div>
+              <label for="bOuterInput" class="block text-xs font-medium text-slate-600 mb-1">外径 D (mm)</label>
+              <input id="bOuterInput" type="text" placeholder="如 22 或 30-80" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+            </div>
+
+            <!-- 宽度 B -->
+            <div>
+              <label for="bWidthInput" class="block text-xs font-medium text-slate-600 mb-1">宽度 B (mm)</label>
+              <input id="bWidthInput" type="text" placeholder="如 7 或 5-15" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+            </div>
+          </div>
+
+          <!-- 常用内径快捷筛选标签 -->
+          <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-400 mr-1">常用轴径快选：</span>
+            <button type="button" data-quick-d="4" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=4mm</button>
+            <button type="button" data-quick-d="5" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=5mm</button>
+            <button type="button" data-quick-d="6" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=6mm</button>
+            <button type="button" data-quick-d="8" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=8mm (608)</button>
+            <button type="button" data-quick-d="10" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=10mm</button>
+            <button type="button" data-quick-d="12" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=12mm</button>
+            <button type="button" data-quick-d="15" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=15mm</button>
+            <button type="button" data-quick-d="17" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=17mm</button>
+            <button type="button" data-quick-d="20" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=20mm</button>
+            <button type="button" data-quick-d="25" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=25mm</button>
+            <button type="button" data-quick-d="30" class="b-quick-d px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors">d=30mm</button>
+          </div>
+        </div>
+
+        <!-- 数据对照表 -->
+        <div class="overflow-x-auto max-h-[540px]">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200 sticky top-0 z-10">
+              <tr>
+                <th class="px-4 py-3 font-semibold">型号</th>
+                <th class="px-4 py-3 font-semibold">系列</th>
+                <th class="px-4 py-3 font-semibold text-right">内径 d (mm)</th>
+                <th class="px-4 py-3 font-semibold text-right">外径 D (mm)</th>
+                <th class="px-4 py-3 font-semibold text-right">宽度 B (mm)</th>
+                <th class="px-4 py-3 font-semibold text-right">基本额定动载荷 Cr (kN)</th>
+                <th class="px-4 py-3 font-semibold text-right">基本额定静载荷 Cor (kN)</th>
+                <th class="px-4 py-3 font-semibold text-right">脂润滑极限转速 (r/min)</th>
+                <th class="px-4 py-3 font-semibold text-right">参考重量 (kg)</th>
+                <th class="px-4 py-3 font-semibold text-center">操作</th>
+              </tr>
+            </thead>
+            <tbody id="bearingTableBody" class="divide-y divide-slate-100 tabular-nums">
+              <!-- 由 JS 动态渲染 -->
+            </tbody>
+          </table>
+        </div>
+        <div id="bearingEmpty" class="hidden py-12 px-4 text-center text-slate-400 text-sm">
+          未找到符合当前筛选条件的深沟球轴承型号，请尝试放宽尺寸范围或重置筛选。
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模块四：云端历史记录 ==================== -->
+    <section id="tab-history" class="tab-panel hidden">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900">云端历史记录与同步</h2>
+            <p class="text-xs text-slate-500 mt-0.5">当前用户 / 会话标识：<span id="displayUserId" class="font-mono text-slate-700">正在初始化...</span></p>
+          </div>
+        </div>
+        <div id="historyEmpty" class="py-12 px-4 text-center text-slate-400 text-sm">
+          暂无保存的计算记录，请在「电机扭矩计算与选型」页面点击保存。
+        </div>
+        <div id="historyList" class="divide-y divide-slate-100">
+          <!-- 由 JS 动态渲染 -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 保存记录弹窗 -->
+  <div id="saveModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-6">
+      <h3 class="text-base font-semibold text-slate-900 mb-1">保存计算记录</h3>
+      <p class="text-xs text-slate-500 mb-4">为本次工况参数命名，方便日后一键回填。</p>
+      <input id="recordNameInput" type="text" placeholder="例如：圆盘转盘 1kg 60RPM" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 mb-5" />
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelSave" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors">取消</button>
+        <button id="btnConfirmSave" type="button" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors">确认保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-all duration-200"></div>
+
+  <script>
+    // ============ 通用状态与提示 ============
+    let currentCalc = {};
+    let historyRecords = [];
+    let cloudReady = false;
+    let currentUser = null;
+    let db = null;
+    let auth = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'engineering-workbench';
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg text-white text-xs font-medium shadow-lg transition-all duration-200 ${isError ? 'bg-rose-600' : 'bg-slate-900'} opacity-100`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none');
+        toast.classList.remove('opacity-100');
+      }, 2200);
+    }
+
+    function formatSmart(val, decimals = 4) {
+      if (!isFinite(val) || isNaN(val)) return '0';
+      if (val === 0) return '0';
+      const abs = Math.abs(val);
+      if (abs >= 1e5 || abs < 1e-4) return val.toExponential(3);
+      return Number(val.toFixed(decimals)).toString();
+    }
+
+    // ============ 标签页切换 ============
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-blue-600', isActive);
+        btn.classList.toggle('text-blue-700', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // ============ 模块一：电机扭矩计算与选型 ============
+    const elShape = document.getElementById('shapeSelect');
+    const elMass = document.getElementById('massInput');
+    const elMassUnit = document.getElementById('massUnit');
+    const elDim1 = document.getElementById('dim1Input');
+    const elDim2 = document.getElementById('dim2Input');
+    const elDimUnit = document.getElementById('dimUnit');
+    const elDimRow2 = document.getElementById('dimRowSecondary');
+    const elDim1Label = document.getElementById('dim1Label');
+    const elDim2Label = document.getElementById('dim2Label');
+    const elDim2UnitMirror = document.getElementById('dim2UnitMirror');
+    const elRpm = document.getElementById('rpmInput');
+    const elTime = document.getElementById('timeInput');
+    const elSf = document.getElementById('sfInput');
+    const elFriction = document.getElementById('frictionInput');
+    const elMount = document.getElementById('mountSelect');
+    const elDriveType = document.getElementById('driveTypeSelect');
+    const elMotorMargin = document.getElementById('motorMarginRatio');
+    const elEccRow = document.getElementById('eccentricRow');
+    const elEcc = document.getElementById('eccentricInput');
+
+    const shapeNameMap = {
+      cylinder: '实心圆柱体 / 圆盘',
+      ring: '空心圆环 / 圆筒',
+      sphere: '实心球体',
+      cuboid: '长方体绕中心轴'
+    };
+
+    function toMeters(val, unit) {
+      const n = parseFloat(val) || 0;
+      if (unit === 'mm') return n / 1000;
+      if (unit === 'cm') return n / 100;
+      return n;
+    }
+
+    function calculateMotor() {
+      const shape = elShape.value;
+      const massRaw = Math.max(0, parseFloat(elMass.value) || 0);
+      const massUnit = elMassUnit.value;
+      const m = massUnit === 'g' ? massRaw / 1000 : massRaw;
+
+      const dimUnit = elDimUnit.value;
+      const dim1Raw = Math.max(0, parseFloat(elDim1.value) || 0);
+      const dim2Raw = Math.max(0, parseFloat(elDim2.value) || 0);
+      elDim2UnitMirror.textContent = dimUnit;
+
+      // 更新形状对应的输入标签
+      if (shape === 'cylinder' || shape === 'sphere') {
+        elDim1Label.textContent = '半径 r';
+        elDimRow2.classList.add('hidden');
+      } else if (shape === 'ring') {
+        elDim1Label.textContent = '外半径 R';
+        elDim2Label.textContent = '内半径 r';
+        elDimRow2.classList.remove('hidden');
+      } else if (shape === 'cuboid') {
+        elDim1Label.textContent = '边长 a';
+        elDim2Label.textContent = '边长 b';
+        elDimRow2.classList.remove('hidden');
+      }
+
+      const d1 = toMeters(dim1Raw, dimUnit);
+      const d2 = toMeters(dim2Raw, dimUnit);
+
+      // 计算转动惯量 I (kg·m²)
+      let inertia = 0;
+      if (shape === 'cylinder') {
+        inertia = 0.5 * m * d1 * d1;
+      } else if (shape === 'ring') {
+        inertia = 0.5 * m * (d1 * d1 + d2 * d2);
+      } else if (shape === 'sphere') {
+        inertia = 0.4 * m * d1 * d1;
+      } else if (shape === 'cuboid') {
+        inertia = (1 / 12) * m * (d1 * d1 + d2 * d2);
+      }
+
+      const rpm = Math.max(0, parseFloat(elRpm.value) || 0);
+      const accTimeRaw = Math.max(0, parseFloat(elTime.value) || 0);
+      const sf = Math.max(0, parseFloat(elSf.value) || 0);
+      const frictionNm = Math.max(0, parseFloat(elFriction.value) || 0);
+      const mount = elMount.value;
+      const eccMm = Math.max(0, parseFloat(elEcc.value) || 0);
+      elEccRow.classList.toggle('hidden', mount !== 'horizontal_eccentric');
+
+      const omega = (rpm * 2 * Math.PI) / 60;
+      const alpha = accTimeRaw > 0 ? omega / accTimeRaw : 0;
+      const eccTorque = mount === 'horizontal_eccentric' ? m * 9.80665 * (eccMm / 1000) : 0;
+
+      const minTorqueNm = inertia * alpha + frictionNm + eccTorque;
+      const recTorqueNm = minTorqueNm * (sf > 0 ? sf : 0);
+
+      // 更新运动学指标
+      document.getElementById('resInertia').textContent = inertia < 1e-4 && inertia > 0 ? inertia.toExponential(3) : inertia.toFixed(6);
+      document.getElementById('resOmega').textContent = omega.toFixed(3);
+      document.getElementById('resAlpha').textContent = alpha.toFixed(3);
+
+      // 更新扭矩对照表
+      document.getElementById('sfBadge').textContent = `安全系数 ${sf.toFixed(1)}×`;
+      document.getElementById('minNm').textContent = formatSmart(minTorqueNm, 4);
+      document.getElementById('minNcm').textContent = formatSmart(minTorqueNm * 100, 2);
+      document.getElementById('minKgcm').textContent = formatSmart((minTorqueNm * 100) / 9.80665, 3);
+      document.getElementById('minOzin').textContent = formatSmart(minTorqueNm * 141.6119, 2);
+
+      document.getElementById('recNm').textContent = formatSmart(recTorqueNm, 4);
+      document.getElementById('recNcm').textContent = formatSmart(recTorqueNm * 100, 2);
+      document.getElementById('recKgcm').textContent = formatSmart((recTorqueNm * 100) / 9.80665, 3);
+      document.getElementById('recOzin').textContent = formatSmart(recTorqueNm * 141.6119, 2);
+
+      const extraNote = [];
+      if (frictionNm > 0) extraNote.push(`额外阻力矩 ${frictionNm} N·m`);
+      if (eccTorque > 0) extraNote.push(`偏心重力矩 ${formatSmart(eccTorque, 4)} N·m`);
+      document.getElementById('extraTorqueNote').textContent = extraNote.length ? `已包含：${extraNote.join('、')}` : '当前无额外阻力矩与偏心重力矩';
+
+      // 空载转速 vs 负载转速掉速估算（默认额定负载点掉速约 20%，堵转扭矩约为额定扭矩的 5 倍）
+      const driveType = elDriveType.value;
+      const marginRatio = Math.max(0.5, parseFloat(elMotorMargin.value) || 2.0);
+      const RATED_DROP = 0.20; // 1倍额定扭矩下的典型掉速比例 20%
+      const dropRatio = driveType === 'closed_loop' ? 0 : Math.min(0.85, RATED_DROP / marginRatio);
+      const actualLoadedRpm = rpm * (1 - dropRatio);
+      const recommendedNoLoadRpm = dropRatio >= 0.99 ? rpm : rpm / (1 - dropRatio);
+
+      document.getElementById('targetRpmMirror').textContent = formatSmart(rpm, 1);
+      document.getElementById('resSpeedDropPct').textContent = `${(dropRatio * 100).toFixed(1)}%`;
+      document.getElementById('resLoadedRpm').textContent = `${formatSmart(actualLoadedRpm, 1)} RPM`;
+      document.getElementById('resNoLoadRpm').textContent = `${formatSmart(recommendedNoLoadRpm, 1)} RPM`;
+      if (driveType === 'closed_loop') {
+        document.getElementById('speedDropBadge').textContent = '闭环 / 步进恒速驱动（0 掉速）';
+        document.getElementById('resSpeedDropNote').textContent = '额定扭矩内由控制器自动稳速';
+      } else {
+        document.getElementById('speedDropBadge').textContent = '线性特性 n = n₀(1 - T/T_stall)';
+        document.getElementById('resSpeedDropNote').textContent = `按 ${marginRatio}× 扭矩余量线性估算`;
+      }
+
+      // 生成电机选型建议
+      const recBox = document.getElementById('motorRecommendations');
+      const suggestions = recTorqueNm <= 0.3
+        ? [
+            { name: '直流无刷减速电机 (25BL/2430)', torque: '0.15~0.25 N·m', desc: '内置驱动、静音长寿命，适合连续运转。' },
+            { name: '直流有刷减速电机 (37GB520)', torque: '0.30~0.50 N·m', desc: '接线即转、性价比最高，适合低成本场景。' },
+            { name: '42 步进电机 (NEMA 17)', torque: '0.35~0.45 N·m', desc: '精准控制启停角度与加减速曲线，无齿轮噪音。' }
+          ]
+        : [
+            { name: '行星无刷减速电机 (36GP-BL3650)', torque: '0.5~1.5 N·m', desc: '同心度佳、抗冲击强，适合中载直驱。' },
+            { name: '57 步进电机 (NEMA 23)', torque: '1.2~2.8 N·m', desc: '中低速扭矩充沛，适合分度与定位控制。' },
+            { name: '小型闭环伺服电机', torque: '0.6~2.4 N·m', desc: '高速稳速与动态响应优异，无失步风险。' }
+          ];
+
+      recBox.innerHTML = suggestions.map(s => `
+        <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 hover:border-blue-300 transition-colors">
+          <p class="text-xs font-semibold text-slate-900">${s.name}</p>
+          <p class="text-[11px] font-medium text-blue-700 mt-1">典型额定：${s.torque}</p>
+          <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">${s.desc}</p>
+        </div>
+      `).join('');
+
+      const adviceBox = document.getElementById('structuralAdvice');
+      if (mount === 'vertical') {
+        adviceBox.innerHTML = `
+          <p><strong>• 轴向承重提醒：</strong>当前为垂直放置（质量 ${formatSmart(m, 3)} kg），切勿让电机输出轴直接硬扛全部重力，建议在负载底面与支撑板之间加装<strong>平面推力球轴承</strong>（如 F8-16M）。</p>
+          <p><strong>• 连接建议：</strong>使用<strong>梅花弹性联轴器</strong>连接转轴与电机，预留 1~2mm 轴向间隙以吸收同心度误差。</p>
+        `;
+      } else {
+        adviceBox.innerHTML = `
+          <p><strong>• 偏心重力矩提醒：</strong>水平偏心放置时，重心力臂会产生周期性交变重力矩（当前 ${formatSmart(eccTorque, 4)} N·m），请确保电机具备足够的保持/刹车扭矩。</p>
+          <p><strong>• 防反转建议：</strong>若需断电自锁防下坠，建议选用带<strong>电磁刹车</strong>的电机或搭配<strong>蜗轮蜗杆减速机</strong>。</p>
+        `;
+      }
+
+      currentCalc = {
+        shape,
+        shapeName: shapeNameMap[shape] || shape,
+        massRaw,
+        massUnit,
+        dim1: dim1Raw,
+        dim2: dim2Raw,
+        dimUnit,
+        rpm,
+        accTime: accTimeRaw,
+        sf,
+        frictionNm,
+        mount,
+        driveType,
+        marginRatio,
+        recommendedNoLoadRpm,
+        eccMm,
+        minTorqueNm,
+        recTorqueNm,
+        primarySuggestion: suggestions[0].name
+      };
+    }
+
+    [elShape, elMass, elMassUnit, elDim1, elDim2, elDimUnit, elRpm, elTime, elSf, elFriction, elMount, elDriveType, elMotorMargin, elEcc].forEach(el => {
+      el.addEventListener('input', calculateMotor);
+      el.addEventListener('change', calculateMotor);
+    });
+
+    document.getElementById('btnResetMotor').addEventListener('click', () => {
+      elShape.value = 'cylinder';
+      elMass.value = 0;
+      elMassUnit.value = 'g';
+      elDim1.value = 0;
+      elDim2.value = 0;
+      elDimUnit.value = 'mm';
+      elRpm.value = 0;
+      elTime.value = 0;
+      elSf.value = 0;
+      elFriction.value = 0;
+      elMount.value = 'vertical';
+      elDriveType.value = 'open_loop';
+      elMotorMargin.value = '2.0';
+      elEcc.value = 0;
+      calculateMotor();
+      showToast('已清空数值');
+    });
+
+    // ============ 模块二：多维度工程单位换算器（30 大类） ============
+    const convCategories = [
+      { id: 'length', name: '长度', en: 'Length', units: [
+        { k: 'mm', label: '毫米 (mm)', f: 0.001 },
+        { k: 'cm', label: '厘米 (cm)', f: 0.01 },
+        { k: 'm', label: '米 (m)', f: 1 },
+        { k: 'km', label: '千米 (km)', f: 1000 },
+        { k: 'um', label: '微米 (µm)', f: 1e-6 },
+        { k: 'in', label: '英寸 (in)', f: 0.0254 },
+        { k: 'ft', label: '英尺 (ft)', f: 0.3048 },
+        { k: 'yd', label: '码 (yd)', f: 0.9144 },
+        { k: 'mi', label: '英里 (mi)', f: 1609.344 }
+      ]},
+      { id: 'mass', name: '质量', en: 'Mass', units: [
+        { k: 'mg', label: '毫克 (mg)', f: 1e-6 },
+        { k: 'g', label: '克 (g)', f: 0.001 },
+        { k: 'kg', label: '千克 (kg)', f: 1 },
+        { k: 't', label: '吨 (t)', f: 1000 },
+        { k: 'oz', label: '盎司 (oz)', f: 0.028349523 },
+        { k: 'lb', label: '磅 (lb)', f: 0.45359237 },
+        { k: 'ct', label: '克拉 (ct)', f: 0.0002 }
+      ]},
+      { id: 'area', name: '面积', en: 'Area', units: [
+        { k: 'mm2', label: '平方毫米 (mm²)', f: 1e-6 },
+        { k: 'cm2', label: '平方厘米 (cm²)', f: 1e-4 },
+        { k: 'm2', label: '平方米 (m²)', f: 1 },
+        { k: 'km2', label: '平方千米 (km²)', f: 1e6 },
+        { k: 'ha', label: '公顷 (ha)', f: 1e4 },
+        { k: 'in2', label: '平方英寸 (in²)', f: 0.00064516 },
+        { k: 'ft2', label: '平方英尺 (ft²)', f: 0.09290304 }
+      ]},
+      { id: 'volume', name: '体积', en: 'Volume', units: [
+        { k: 'mL', label: '毫升 (mL / cm³)', f: 1e-6 },
+        { k: 'L', label: '升 (L / dm³)', f: 0.001 },
+        { k: 'm3', label: '立方米 (m³)', f: 1 },
+        { k: 'in3', label: '立方英寸 (in³)', f: 1.6387064e-5 },
+        { k: 'ft3', label: '立方英尺 (ft³)', f: 0.0283168466 },
+        { k: 'gal', label: '美制加仑 (gal)', f: 0.0037854118 }
+      ]},
+      { id: 'energy', name: '功/能/热', en: 'Energy', units: [
+        { k: 'J', label: '焦耳 (J)', f: 1 },
+        { k: 'kJ', label: '千焦 (kJ)', f: 1000 },
+        { k: 'Wh', label: '瓦时 (Wh)', f: 3600 },
+        { k: 'kWh', label: '千瓦时 (kWh)', f: 3.6e6 },
+        { k: 'cal', label: '卡路里 (cal)', f: 4.184 },
+        { k: 'kcal', label: '千卡 (kcal)', f: 4184 },
+        { k: 'eV', label: '电子伏特 (eV)', f: 1.602176634e-19 },
+        { k: 'BTU', label: '英热单位 (BTU)', f: 1055.05585 }
+      ]},
+      { id: 'speed', name: '速度', en: 'Speed', units: [
+        { k: 'm/s', label: '米/秒 (m/s)', f: 1 },
+        { k: 'km/h', label: '千米/时 (km/h)', f: 1 / 3.6 },
+        { k: 'cm/s', label: '厘米/秒 (cm/s)', f: 0.01 },
+        { k: 'mph', label: '英里/时 (mph)', f: 0.44704 },
+        { k: 'kn', label: '节 (kn)', f: 0.514444 },
+        { k: 'mach', label: '马赫 (Mach)', f: 340.3 }
+      ]},
+      { id: 'density', name: '密度', en: 'Density', units: [
+        { k: 'kg/m3', label: '千克/立方米 (kg/m³)', f: 1 },
+        { k: 'g/cm3', label: '克/立方厘米 (g/cm³)', f: 1000 },
+        { k: 'g/L', label: '克/升 (g/L)', f: 1 },
+        { k: 'lb/ft3', label: '磅/立方英尺 (lb/ft³)', f: 16.018463 },
+        { k: 'lb/in3', label: '磅/立方英寸 (lb/in³)', f: 27679.9047 }
+      ]},
+      { id: 'force', name: '力', en: 'Force', units: [
+        { k: 'N', label: '牛顿 (N)', f: 1 },
+        { k: 'kN', label: '千牛 (kN)', f: 1000 },
+        { k: 'mN', label: '毫牛 (mN)', f: 0.001 },
+        { k: 'kgf', label: '千克力 (kgf)', f: 9.80665 },
+        { k: 'gf', label: '克力 (gf)', f: 0.00980665 },
+        { k: 'lbf', label: '磅力 (lbf)', f: 4.4482216 }
+      ]},
+      { id: 'pressure', name: '压强', en: 'Pressure', units: [
+        { k: 'Pa', label: '帕斯卡 (Pa)', f: 1 },
+        { k: 'kPa', label: '千帕 (kPa)', f: 1000 },
+        { k: 'MPa', label: '兆帕 (MPa)', f: 1e6 },
+        { k: 'bar', label: '巴 (bar)', f: 1e5 },
+        { k: 'mbar', label: '毫巴 (mbar)', f: 100 },
+        { k: 'atm', label: '标准大气压 (atm)', f: 101325 },
+        { k: 'psi', label: '磅力/平方英寸 (psi)', f: 6894.7573 },
+        { k: 'torr', label: '托/毫米汞柱 (Torr)', f: 133.322368 }
+      ]},
+      { id: 'power', name: '功率', en: 'Power', units: [
+        { k: 'mW', label: '毫瓦 (mW)', f: 0.001 },
+        { k: 'W', label: '瓦特 (W)', f: 1 },
+        { k: 'kW', label: '千瓦 (kW)', f: 1000 },
+        { k: 'MW', label: '兆瓦 (MW)', f: 1e6 },
+        { k: 'hp', label: '英制马力 (hp)', f: 745.69987 },
+        { k: 'PS', label: '米制马力 (PS)', f: 735.49875 },
+        { k: 'kcal/h', label: '千卡/时 (kcal/h)', f: 1.163 }
+      ]},
+      { id: 'temperature', name: '温度', en: 'Temperature', special: 'temp', units: [
+        { k: 'C', label: '摄氏度 (°C)' },
+        { k: 'F', label: '华氏度 (°F)' },
+        { k: 'K', label: '开尔文 (K)' },
+        { k: 'R', label: '兰氏度 (°R)' }
+      ]},
+      { id: 'time', name: '时间', en: 'Time', units: [
+        { k: 'ms', label: '毫秒 (ms)', f: 0.001 },
+        { k: 's', label: '秒 (s)', f: 1 },
+        { k: 'min', label: '分钟 (min)', f: 60 },
+        { k: 'h', label: '小时 (h)', f: 3600 },
+        { k: 'd', label: '天 (d)', f: 86400 },
+        { k: 'wk', label: '周 (wk)', f: 604800 },
+        { k: 'yr', label: '年 (yr)', f: 31536000 }
+      ]},
+      { id: 'storage', name: '存储', en: 'Storage', notice: '按计算机二进制标准（1024 进制）进行换算。', units: [
+        { k: 'b', label: '比特 (bit)', f: 0.125 },
+        { k: 'B', label: '字节 (Byte)', f: 1 },
+        { k: 'KB', label: '千字节 (KB)', f: 1024 },
+        { k: 'MB', label: '兆字节 (MB)', f: Math.pow(1024, 2) },
+        { k: 'GB', label: '吉字节 (GB)', f: Math.pow(1024, 3) },
+        { k: 'TB', label: '太字节 (TB)', f: Math.pow(1024, 4) }
+      ]},
+      { id: 'angle', name: '角度', en: 'Angle', units: [
+        { k: 'deg', label: '度 (°)', f: 1 },
+        { k: 'rad', label: '弧度 (rad)', f: 180 / Math.PI },
+        { k: 'grad', label: '百分度 (grad)', f: 0.9 },
+        { k: 'arcmin', label: '角分 (′)', f: 1 / 60 },
+        { k: 'arcsec', label: '角秒 (″)', f: 1 / 3600 },
+        { k: 'rev', label: '圈 (rev)', f: 360 }
+      ]},
+      { id: 'illuminance', name: '光照度', en: 'Illuminance', units: [
+        { k: 'lx', label: '勒克斯 (lx)', f: 1 },
+        { k: 'klx', label: '千勒克斯 (klx)', f: 1000 },
+        { k: 'fc', label: '英尺烛光 (fc)', f: 10.76391 },
+        { k: 'ph', label: '辐透 (ph)', f: 10000 }
+      ]},
+      { id: 'torque', name: '力矩', en: 'Torque', units: [
+        { k: 'N·m', label: '牛·米 (N·m)', f: 1 },
+        { k: 'N·cm', label: '牛·厘米 (N·cm)', f: 0.01 },
+        { k: 'mN·m', label: '毫牛·米 (mN·m)', f: 0.001 },
+        { k: 'kg·cm', label: '公斤·厘米 (kg·cm)', f: 0.0980665 },
+        { k: 'kg·m', label: '公斤·米 (kg·m)', f: 9.80665 },
+        { k: 'oz·in', label: '盎司·英寸 (oz·in)', f: 0.00706155 },
+        { k: 'ft·lb', label: '英尺·磅 (ft·lb)', f: 1.355818 }
+      ]},
+      { id: 'resistance', name: '电阻', en: 'Resistance', units: [
+        { k: 'mOhm', label: '毫欧 (mΩ)', f: 0.001 },
+        { k: 'Ohm', label: '欧姆 (Ω)', f: 1 },
+        { k: 'kOhm', label: '千欧 (kΩ)', f: 1000 },
+        { k: 'MOhm', label: '兆欧 (MΩ)', f: 1e6 }
+      ]},
+      { id: 'voltage', name: '电压', en: 'Voltage', units: [
+        { k: 'uV', label: '微伏 (µV)', f: 1e-6 },
+        { k: 'mV', label: '毫伏 (mV)', f: 0.001 },
+        { k: 'V', label: '伏特 (V)', f: 1 },
+        { k: 'kV', label: '千伏 (kV)', f: 1000 }
+      ]},
+      { id: 'current', name: '电流', en: 'Current', units: [
+        { k: 'uA', label: '微安 (µA)', f: 1e-6 },
+        { k: 'mA', label: '毫安 (mA)', f: 0.001 },
+        { k: 'A', label: '安培 (A)', f: 1 },
+        { k: 'kA', label: '千安 (kA)', f: 1000 }
+      ]},
+      { id: 'hardness', name: '硬度', en: 'Hardness', notice: '基于常见碳钢/低合金钢近似换算（ASTM E140 参考），仅作工程估测。', units: [
+        { k: 'HV', label: '维氏硬度 (HV)', f: 1 },
+        { k: 'HB', label: '布氏硬度 (HB)', f: 1.05 },
+        { k: 'HRC', label: '洛氏硬度 (HRC)', f: 10 }
+      ]},
+      { id: 'frequency', name: '频率', en: 'Frequency', units: [
+        { k: 'mHz', label: '毫赫兹 (mHz)', f: 0.001 },
+        { k: 'Hz', label: '赫兹 (Hz)', f: 1 },
+        { k: 'kHz', label: '千赫兹 (kHz)', f: 1000 },
+        { k: 'MHz', label: '兆赫兹 (MHz)', f: 1e6 },
+        { k: 'GHz', label: '吉赫兹 (GHz)', f: 1e9 },
+        { k: 'RPM', label: '转/分 (RPM)', f: 1 / 60 }
+      ]},
+      { id: 'acceleration', name: '加速度', en: 'Acceleration', units: [
+        { k: 'm/s2', label: '米/秒² (m/s²)', f: 1 },
+        { k: 'cm/s2', label: '厘米/秒² (cm/s² / Gal)', f: 0.01 },
+        { k: 'g', label: '重力加速度 (g)', f: 9.80665 },
+        { k: 'ft/s2', label: '英尺/秒² (ft/s²)', f: 0.3048 },
+        { k: 'in/s2', label: '英寸/秒² (in/s²)', f: 0.0254 }
+      ]},
+      { id: 'electrical', name: '电气', en: 'Electrical', subTabs: [
+        { id: 'cap', name: '电容', units: [
+          { k: 'F', label: '法拉 (F)', f: 1 },
+          { k: 'mF', label: '毫法 (mF)', f: 1e-3 },
+          { k: 'uF', label: '微法 (µF)', f: 1e-6 },
+          { k: 'nF', label: '纳法 (nF)', f: 1e-9 },
+          { k: 'pF', label: '皮法 (pF)', f: 1e-12 }
+        ]},
+        { id: 'ind', name: '电感', units: [
+          { k: 'H', label: '亨利 (H)', f: 1 },
+          { k: 'mH', label: '毫亨 (mH)', f: 1e-3 },
+          { k: 'uH', label: '微亨 (µH)', f: 1e-6 }
+        ]},
+        { id: 'cond', name: '电导', units: [
+          { k: 'S', label: '西门子 (S)', f: 1 },
+          { k: 'mS', label: '毫西门子 (mS)', f: 1e-3 }
+        ]}
+      ]},
+      { id: 'charge', name: '电荷', en: 'Charge', units: [
+        { k: 'C', label: '库仑 (C)', f: 1 },
+        { k: 'mC', label: '毫库 (mC)', f: 1e-3 },
+        { k: 'uC', label: '微库 (µC)', f: 1e-6 },
+        { k: 'mAh', label: '毫安时 (mAh)', f: 3.6 },
+        { k: 'Ah', label: '安时 (Ah)', f: 3600 }
+      ]},
+      { id: 'lux_alt', name: '照度', en: 'Lux', units: [
+        { k: 'lx', label: '勒克斯 (lx)', f: 1 },
+        { k: 'klx', label: '千勒克斯 (klx)', f: 1000 },
+        { k: 'fc', label: '英尺烛光 (fc)', f: 10.76391 },
+        { k: 'lm/cm2', label: '流明/平方厘米 (lm/cm²)', f: 10000 }
+      ]},
+      { id: 'luminous_flux', name: '光通量', en: 'Luminous Flux', units: [
+        { k: 'mlm', label: '毫流明 (mlm)', f: 0.001 },
+        { k: 'lm', label: '流明 (lm)', f: 1 },
+        { k: 'klm', label: '千流明 (klm)', f: 1000 },
+        { k: 'cd·sr', label: '坎德拉·球面度 (cd·sr)', f: 1 }
+      ]},
+      { id: 'electromagnetism', name: '电磁', en: 'Electromagnetism', subTabs: [
+        { id: 'b_field', name: '磁感应强度', units: [
+          { k: 'T', label: '特斯拉 (T)', f: 1 },
+          { k: 'mT', label: '毫特斯拉 (mT)', f: 1e-3 },
+          { k: 'uT', label: '微特斯拉 (µT)', f: 1e-6 },
+          { k: 'G', label: '高斯 (G)', f: 1e-4 }
+        ]},
+        { id: 'flux', name: '磁通量', units: [
+          { k: 'Wb', label: '韦伯 (Wb)', f: 1 },
+          { k: 'mWb', label: '毫韦伯 (mWb)', f: 1e-3 },
+          { k: 'Mx', label: '麦克斯韦 (Mx)', f: 1e-8 }
+        ]}
+      ]},
+      { id: 'rpm', name: '转速', en: 'Rotational Speed', units: [
+        { k: 'RPM', label: '转/分钟 (RPM)', f: 1 },
+        { k: 'r/s', label: '转/秒 (r/s)', f: 60 },
+        { k: 'r/h', label: '转/小时 (r/h)', f: 1 / 60 },
+        { k: 'rad/s', label: '弧度/秒 (rad/s)', f: 60 / (2 * Math.PI) },
+        { k: 'deg/s', label: '度/秒 (deg/s)', f: 1 / 6 }
+      ]},
+      { id: 'sound', name: '声音', en: 'Sound', notice: '对数分贝与奈培常用工程换算（功率/幅值参考比值）。', units: [
+        { k: 'dB', label: '分贝 (dB)', f: 1 },
+        { k: 'B', label: '贝尔 (B)', f: 10 },
+        { k: 'Np', label: '奈培 (Np)', f: 8.6858896 }
+      ]},
+      { id: 'flow', name: '流量', en: 'Flow Rate', subTabs: [
+        { id: 'vol_flow', name: '体积流量', units: [
+          { k: 'm3/s', label: '立方米/秒 (m³/s)', f: 1 },
+          { k: 'm3/h', label: '立方米/时 (m³/h)', f: 1 / 3600 },
+          { k: 'L/s', label: '升/秒 (L/s)', f: 0.001 },
+          { k: 'L/min', label: '升/分 (L/min)', f: 0.001 / 60 },
+          { k: 'L/h', label: '升/时 (L/h)', f: 0.001 / 3600 },
+          { k: 'GPM', label: '美制加仑/分 (GPM)', f: 6.30902e-5 },
+          { k: 'CFM', label: '立方英尺/分 (CFM)', f: 0.000471947 }
+        ]},
+        { id: 'mass_flow', name: '质量流量', units: [
+          { k: 'kg/s', label: '千克/秒 (kg/s)', f: 1 },
+          { k: 'kg/h', label: '千克/时 (kg/h)', f: 1 / 3600 },
+          { k: 'g/s', label: '克/秒 (g/s)', f: 0.001 },
+          { k: 't/h', label: '吨/时 (t/h)', f: 1000 / 3600 }
+        ]}
+      ]}
+    ];
+
+    let activeConvCatId = 'length';
+    let activeConvSubTabId = null;
+
+    function getActiveConvUnits(cat) {
+      if (cat.subTabs && cat.subTabs.length) {
+        const sub = cat.subTabs.find(s => s.id === activeConvSubTabId) || cat.subTabs[0];
+        activeConvSubTabId = sub.id;
+        return sub.units;
+      }
+      return cat.units || [];
+    }
+
+    function renderConvCategories() {
+      const searchEl = document.getElementById('convSearchInput');
+      const listEl = document.getElementById('convCatList');
+      const totalBadge = document.getElementById('convTotalBadge');
+      if (!listEl) return;
+
+      const kw = (searchEl ? searchEl.value : '').trim().toLowerCase();
+      const filtered = convCategories.filter(cat => {
+        if (!kw) return true;
+        if (cat.name.toLowerCase().includes(kw) || cat.en.toLowerCase().includes(kw)) return true;
+        const allUnits = cat.subTabs ? cat.subTabs.flatMap(s => s.units) : (cat.units || []);
+        return allUnits.some(u => u.k.toLowerCase().includes(kw) || u.label.toLowerCase().includes(kw));
+      });
+
+      if (totalBadge) totalBadge.textContent = filtered.length;
+      listEl.innerHTML = filtered.map(cat => {
+        const isActive = cat.id === activeConvCatId;
+        return `
+          <button type="button" data-conv-cat="${cat.id}" class="conv-cat-btn text-left px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex items-center justify-between gap-2 ${isActive ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-200/70'}">
+            <span>${cat.name}</span>
+            <span class="text-[10px] opacity-70 hidden md:inline">${cat.en}</span>
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.conv-cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeConvCatId = btn.dataset.convCat;
+          activeConvSubTabId = null;
+          renderConvCategories();
+          renderConvPanel();
+        });
+      });
+    }
+
+    function convertTemperature(val, fromKey, toKey) {
+      let c = val;
+      if (fromKey === 'F') c = (val - 32) * 5 / 9;
+      else if (fromKey === 'K') c = val - 273.15;
+      else if (fromKey === 'R') c = (val - 491.67) * 5 / 9;
+
+      if (toKey === 'C') return c;
+      if (toKey === 'F') return c * 9 / 5 + 32;
+      if (toKey === 'K') return c + 273.15;
+      if (toKey === 'R') return (c + 273.15) * 9 / 5;
+      return c;
+    }
+
+    function renderConvPanel() {
+      const cat = convCategories.find(c => c.id === activeConvCatId) || convCategories[0];
+      const titleEl = document.getElementById('convTitle');
+      const noticeEl = document.getElementById('convNotice');
+      const noticeTextEl = document.getElementById('convNoticeText');
+      const subTabsEl = document.getElementById('convSubTabs');
+      const gridEl = document.getElementById('convGrid');
+      if (!gridEl || !cat) return;
+
+      if (titleEl) titleEl.textContent = `${cat.name}单位实时换算`;
+      if (noticeEl && noticeTextEl) {
+        if (cat.notice) {
+          noticeTextEl.textContent = cat.notice;
+          noticeEl.classList.remove('hidden');
+        } else {
+          noticeEl.classList.add('hidden');
+        }
+      }
+
+      if (subTabsEl) {
+        if (cat.subTabs && cat.subTabs.length) {
+          subTabsEl.classList.remove('hidden');
+          if (!activeConvSubTabId) activeConvSubTabId = cat.subTabs[0].id;
+          subTabsEl.innerHTML = cat.subTabs.map(s => `
+            <button type="button" data-subtab="${s.id}" class="conv-subtab-btn px-3 py-1 rounded-md text-xs font-medium transition-colors ${s.id === activeConvSubTabId ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">${s.name}</button>
+          `).join('');
+          subTabsEl.querySelectorAll('.conv-subtab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              activeConvSubTabId = btn.dataset.subtab;
+              renderConvPanel();
+            });
+          });
+        } else {
+          subTabsEl.classList.add('hidden');
+        }
+      }
+
+      const units = getActiveConvUnits(cat);
+      gridEl.innerHTML = units.map(u => `
+        <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-3 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
+          <label class="block text-[11px] font-medium text-slate-500 mb-1">${u.label}</label>
+          <div class="flex items-center gap-2">
+            <input type="number" step="any" data-unit-key="${u.k}" placeholder="0" class="conv-unit-input flex-1 bg-transparent text-sm font-semibold text-slate-900 tabular-nums focus:outline-none" />
+            <button type="button" data-copy-unit="${u.k}" class="conv-copy-btn px-2 py-1 rounded bg-white border border-slate-200 text-[11px] text-slate-600 hover:text-blue-600 hover:border-blue-300 transition-colors shrink-0">复制</button>
+          </div>
+        </div>
+      `).join('');
+
+      gridEl.querySelectorAll('.conv-unit-input').forEach(input => {
+        input.addEventListener('input', () => {
+          const raw = input.value.trim();
+          const fromKey = input.dataset.unitKey;
+          if (raw === '' || isNaN(parseFloat(raw))) {
+            gridEl.querySelectorAll('.conv-unit-input').forEach(other => {
+              if (other !== input) other.value = '';
+            });
+            return;
+          }
+          const val = parseFloat(raw);
+          const fromUnit = units.find(u => u.k === fromKey);
+          gridEl.querySelectorAll('.conv-unit-input').forEach(other => {
+            if (other === input) return;
+            const toKey = other.dataset.unitKey;
+            const toUnit = units.find(u => u.k === toKey);
+            let res = 0;
+            if (cat.special === 'temp') {
+              res = convertTemperature(val, fromKey, toKey);
+            } else {
+              res = (val * fromUnit.f) / toUnit.f;
+            }
+            other.value = formatSmart(res, 6);
+          });
+        });
+      });
+
+      gridEl.querySelectorAll('.conv-copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.copyUnit;
+          const inp = gridEl.querySelector(`.conv-unit-input[data-unit-key="${key}"]`);
+          const text = inp && inp.value ? `${inp.value} ${key}` : '';
+          if (!text) return showToast('请先输入数值再复制', true);
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(`已复制：${text}`);
+        });
+      });
+    }
+
+    const convSearchInput = document.getElementById('convSearchInput');
+    if (convSearchInput) {
+      convSearchInput.addEventListener('input', renderConvCategories);
+    }
+
+    const btnClearConv = document.getElementById('btnClearConv');
+    if (btnClearConv) {
+      btnClearConv.addEventListener('click', () => {
+        document.querySelectorAll('#convGrid .conv-unit-input').forEach(inp => inp.value = '');
+        showToast('已清空换算数值');
+      });
+    }
+
+    // ============ 模块三：深沟球轴承型号尺寸多条件查找 ============
+    const seriesLabelMap = {
+      mini: '微型系列',
+      '618': '超轻系列 (618)',
+      '619': '特轻系列 (619)',
+      '60': '轻窄系列 (60)',
+      '62': '轻宽系列 (62)',
+      '63': '中宽系列 (63)',
+      '64': '重宽系列 (64)'
+    };
+
+    let bearingData = [
+      // 微型系列
+      { model: '683', series: 'mini', d: 3, D: 7, B: 3, Cr: 0.39, Cor: 0.13, rpm: 63000, weight: 0.0004 },
+      { model: '693', series: 'mini', d: 3, D: 8, B: 4, Cr: 0.56, Cor: 0.18, rpm: 60000, weight: 0.0008 },
+      { model: '603', series: 'mini', d: 3, D: 9, B: 5, Cr: 0.57, Cor: 0.19, rpm: 56000, weight: 0.0014 },
+      { model: '623', series: 'mini', d: 3, D: 10, B: 4, Cr: 0.63, Cor: 0.22, rpm: 50000, weight: 0.0016 },
+      { model: '684', series: 'mini', d: 4, D: 9, B: 4, Cr: 0.64, Cor: 0.23, rpm: 53000, weight: 0.0010 },
+      { model: '694', series: 'mini', d: 4, D: 11, B: 4, Cr: 0.96, Cor: 0.35, rpm: 48000, weight: 0.0018 },
+      { model: '604', series: 'mini', d: 4, D: 12, B: 4, Cr: 0.96, Cor: 0.35, rpm: 48000, weight: 0.0021 },
+      { model: '624', series: 'mini', d: 4, D: 13, B: 5, Cr: 1.30, Cor: 0.49, rpm: 40000, weight: 0.0030 },
+      { model: '634', series: 'mini', d: 4, D: 16, B: 5, Cr: 1.73, Cor: 0.67, rpm: 36000, weight: 0.0052 },
+      { model: '685', series: 'mini', d: 5, D: 11, B: 5, Cr: 0.72, Cor: 0.28, rpm: 45000, weight: 0.0016 },
+      { model: '695', series: 'mini', d: 5, D: 13, B: 4, Cr: 1.08, Cor: 0.43, rpm: 43000, weight: 0.0022 },
+      { model: '605', series: 'mini', d: 5, D: 14, B: 5, Cr: 1.33, Cor: 0.51, rpm: 40000, weight: 0.0035 },
+      { model: '625', series: 'mini', d: 5, D: 16, B: 5, Cr: 1.73, Cor: 0.67, rpm: 36000, weight: 0.0050 },
+      { model: '635', series: 'mini', d: 5, D: 19, B: 6, Cr: 2.34, Cor: 0.89, rpm: 32000, weight: 0.0086 },
+      { model: '686', series: 'mini', d: 6, D: 13, B: 5, Cr: 1.08, Cor: 0.44, rpm: 40000, weight: 0.0026 },
+      { model: '696', series: 'mini', d: 6, D: 15, B: 5, Cr: 1.73, Cor: 0.67, rpm: 36000, weight: 0.0039 },
+      { model: '606', series: 'mini', d: 6, D: 17, B: 6, Cr: 2.26, Cor: 0.84, rpm: 38000, weight: 0.0060 },
+      { model: '626', series: 'mini', d: 6, D: 19, B: 6, Cr: 2.34, Cor: 0.89, rpm: 32000, weight: 0.0082 },
+      { model: '687', series: 'mini', d: 7, D: 14, B: 5, Cr: 1.17, Cor: 0.51, rpm: 38000, weight: 0.0029 },
+      { model: '697', series: 'mini', d: 7, D: 17, B: 5, Cr: 1.61, Cor: 0.72, rpm: 36000, weight: 0.0052 },
+      { model: '607', series: 'mini', d: 7, D: 19, B: 6, Cr: 2.34, Cor: 0.89, rpm: 36000, weight: 0.0076 },
+      { model: '627', series: 'mini', d: 7, D: 22, B: 7, Cr: 3.30, Cor: 1.37, rpm: 30000, weight: 0.0125 },
+      { model: '688', series: 'mini', d: 8, D: 16, B: 5, Cr: 1.25, Cor: 0.59, rpm: 36000, weight: 0.0036 },
+      { model: '698', series: 'mini', d: 8, D: 19, B: 6, Cr: 2.24, Cor: 0.91, rpm: 34000, weight: 0.0072 },
+      { model: '608', series: 'mini', d: 8, D: 22, B: 7, Cr: 3.30, Cor: 1.37, rpm: 34000, weight: 0.0120 },
+      { model: '628', series: 'mini', d: 8, D: 24, B: 8, Cr: 3.35, Cor: 1.43, rpm: 28000, weight: 0.0170 },
+      { model: '638', series: 'mini', d: 8, D: 28, B: 9, Cr: 4.55, Cor: 1.97, rpm: 26000, weight: 0.0280 },
+      { model: '689', series: 'mini', d: 9, D: 17, B: 5, Cr: 1.33, Cor: 0.67, rpm: 34000, weight: 0.0040 },
+      { model: '699', series: 'mini', d: 9, D: 20, B: 6, Cr: 2.47, Cor: 1.08, rpm: 32000, weight: 0.0080 },
+      { model: '609', series: 'mini', d: 9, D: 24, B: 7, Cr: 3.35, Cor: 1.43, rpm: 32000, weight: 0.0145 },
+      { model: '629', series: 'mini', d: 9, D: 26, B: 8, Cr: 4.55, Cor: 1.97, rpm: 28000, weight: 0.0200 },
+      // 超轻系列 618 (6800)
+      { model: '61800', series: '618', d: 10, D: 19, B: 5, Cr: 1.72, Cor: 0.84, rpm: 34000, weight: 0.0052 },
+      { model: '61801', series: '618', d: 12, D: 21, B: 5, Cr: 1.92, Cor: 1.04, rpm: 32000, weight: 0.0063 },
+      { model: '61802', series: '618', d: 15, D: 24, B: 5, Cr: 2.08, Cor: 1.26, rpm: 28000, weight: 0.0074 },
+      { model: '61803', series: '618', d: 17, D: 26, B: 5, Cr: 2.24, Cor: 1.46, rpm: 26000, weight: 0.0082 },
+      { model: '61804', series: '618', d: 20, D: 32, B: 7, Cr: 4.00, Cor: 2.47, rpm: 22000, weight: 0.0180 },
+      { model: '61805', series: '618', d: 25, D: 37, B: 7, Cr: 4.30, Cor: 2.95, rpm: 19000, weight: 0.0220 },
+      { model: '61806', series: '618', d: 30, D: 42, B: 7, Cr: 4.50, Cor: 3.40, rpm: 17000, weight: 0.0260 },
+      { model: '61807', series: '618', d: 35, D: 47, B: 7, Cr: 4.75, Cor: 3.80, rpm: 15000, weight: 0.0300 },
+      { model: '61808', series: '618', d: 40, D: 52, B: 7, Cr: 4.95, Cor: 4.20, rpm: 13000, weight: 0.0340 },
+      { model: '61809', series: '618', d: 45, D: 58, B: 7, Cr: 6.20, Cor: 5.40, rpm: 11000, weight: 0.0400 },
+      { model: '61810', series: '618', d: 50, D: 65, B: 7, Cr: 6.60, Cor: 6.10, rpm: 10000, weight: 0.0520 },
+      { model: '61811', series: '618', d: 55, D: 72, B: 9, Cr: 8.80, Cor: 8.10, rpm: 9000, weight: 0.0830 },
+      { model: '61812', series: '618', d: 60, D: 78, B: 10, Cr: 11.4, Cor: 10.6, rpm: 8500, weight: 0.1050 },
+      { model: '61813', series: '618', d: 65, D: 85, B: 10, Cr: 11.9, Cor: 11.5, rpm: 7500, weight: 0.1300 },
+      { model: '61814', series: '618', d: 70, D: 90, B: 10, Cr: 12.1, Cor: 12.0, rpm: 7000, weight: 0.1400 },
+      { model: '61815', series: '618', d: 75, D: 95, B: 10, Cr: 12.5, Cor: 12.9, rpm: 6700, weight: 0.1500 },
+      { model: '61816', series: '618', d: 80, D: 100, B: 10, Cr: 12.7, Cor: 13.3, rpm: 6300, weight: 0.1550 },
+      { model: '61817', series: '618', d: 85, D: 110, B: 13, Cr: 18.7, Cor: 19.0, rpm: 5600, weight: 0.2700 },
+      { model: '61818', series: '618', d: 90, D: 115, B: 13, Cr: 19.0, Cor: 19.7, rpm: 5300, weight: 0.2850 },
+      { model: '61819', series: '618', d: 95, D: 120, B: 13, Cr: 19.3, Cor: 20.5, rpm: 5000, weight: 0.3000 },
+      { model: '61820', series: '618', d: 100, D: 125, B: 13, Cr: 19.6, Cor: 21.2, rpm: 4800, weight: 0.3100 },
+      // 特轻系列 619 (6900)
+      { model: '61900', series: '619', d: 10, D: 22, B: 6, Cr: 2.70, Cor: 1.27, rpm: 32000, weight: 0.0095 },
+      { model: '61901', series: '619', d: 12, D: 24, B: 6, Cr: 2.90, Cor: 1.46, rpm: 30000, weight: 0.0110 },
+      { model: '61902', series: '619', d: 15, D: 28, B: 7, Cr: 4.35, Cor: 2.26, rpm: 26000, weight: 0.0160 },
+      { model: '61903', series: '619', d: 17, D: 30, B: 7, Cr: 4.60, Cor: 2.55, rpm: 24000, weight: 0.0180 },
+      { model: '61904', series: '619', d: 20, D: 37, B: 9, Cr: 6.35, Cor: 3.70, rpm: 19000, weight: 0.0360 },
+      { model: '61905', series: '619', d: 25, D: 42, B: 9, Cr: 7.00, Cor: 4.55, rpm: 17000, weight: 0.0420 },
+      { model: '61906', series: '619', d: 30, D: 47, B: 9, Cr: 7.25, Cor: 5.00, rpm: 15000, weight: 0.0480 },
+      { model: '61907', series: '619', d: 35, D: 55, B: 10, Cr: 10.9, Cor: 7.80, rpm: 13000, weight: 0.0750 },
+      { model: '61908', series: '619', d: 40, D: 62, B: 12, Cr: 13.7, Cor: 10.0, rpm: 11000, weight: 0.1100 },
+      { model: '61909', series: '619', d: 45, D: 68, B: 12, Cr: 14.1, Cor: 10.9, rpm: 10000, weight: 0.1300 },
+      { model: '61910', series: '619', d: 50, D: 72, B: 12, Cr: 14.5, Cor: 11.7, rpm: 9500, weight: 0.1400 },
+      { model: '61911', series: '619', d: 55, D: 80, B: 13, Cr: 16.0, Cor: 13.3, rpm: 8500, weight: 0.1900 },
+      { model: '61912', series: '619', d: 60, D: 85, B: 13, Cr: 19.4, Cor: 16.2, rpm: 7500, weight: 0.2000 },
+      { model: '61913', series: '619', d: 65, D: 90, B: 13, Cr: 17.4, Cor: 16.1, rpm: 7000, weight: 0.2200 },
+      { model: '61914', series: '619', d: 70, D: 100, B: 16, Cr: 23.7, Cor: 21.2, rpm: 6300, weight: 0.3500 },
+      { model: '61915', series: '619', d: 75, D: 105, B: 16, Cr: 24.4, Cor: 22.6, rpm: 6000, weight: 0.3700 },
+      { model: '61916', series: '619', d: 80, D: 110, B: 16, Cr: 25.0, Cor: 24.0, rpm: 5600, weight: 0.3900 },
+      { model: '61917', series: '619', d: 85, D: 120, B: 18, Cr: 31.9, Cor: 29.6, rpm: 5300, weight: 0.5500 },
+      { model: '61918', series: '619', d: 90, D: 125, B: 18, Cr: 32.8, Cor: 31.6, rpm: 5000, weight: 0.5800 },
+      { model: '61919', series: '619', d: 95, D: 130, B: 18, Cr: 33.7, Cor: 33.5, rpm: 4800, weight: 0.6100 },
+      { model: '61920', series: '619', d: 100, D: 140, B: 20, Cr: 41.0, Cor: 39.8, rpm: 4500, weight: 0.8200 },
+      // 轻窄系列 6000
+      { model: '6000', series: '60', d: 10, D: 26, B: 8, Cr: 4.55, Cor: 1.97, rpm: 30000, weight: 0.0190 },
+      { model: '6001', series: '60', d: 12, D: 28, B: 8, Cr: 5.10, Cor: 2.37, rpm: 28000, weight: 0.0220 },
+      { model: '6002', series: '60', d: 15, D: 32, B: 9, Cr: 5.60, Cor: 2.83, rpm: 24000, weight: 0.0300 },
+      { model: '6003', series: '60', d: 17, D: 35, B: 10, Cr: 6.00, Cor: 3.25, rpm: 22000, weight: 0.0390 },
+      { model: '6004', series: '60', d: 20, D: 42, B: 12, Cr: 9.40, Cor: 5.00, rpm: 18000, weight: 0.0690 },
+      { model: '6005', series: '60', d: 25, D: 47, B: 12, Cr: 10.1, Cor: 5.85, rpm: 16000, weight: 0.0800 },
+      { model: '6006', series: '60', d: 30, D: 55, B: 13, Cr: 13.2, Cor: 8.30, rpm: 13000, weight: 0.1160 },
+      { model: '6007', series: '60', d: 35, D: 62, B: 14, Cr: 16.0, Cor: 10.3, rpm: 12000, weight: 0.1550 },
+      { model: '6008', series: '60', d: 40, D: 68, B: 15, Cr: 16.8, Cor: 11.5, rpm: 10000, weight: 0.1920 },
+      { model: '6009', series: '60', d: 45, D: 75, B: 16, Cr: 21.0, Cor: 15.2, rpm: 9500, weight: 0.2450 },
+      { model: '6010', series: '60', d: 50, D: 80, B: 16, Cr: 21.8, Cor: 16.6, rpm: 8500, weight: 0.2610 },
+      { model: '6011', series: '60', d: 55, D: 90, B: 18, Cr: 28.3, Cor: 21.2, rpm: 7500, weight: 0.3850 },
+      { model: '6012', series: '60', d: 60, D: 95, B: 18, Cr: 29.5, Cor: 23.2, rpm: 7000, weight: 0.4150 },
+      { model: '6013', series: '60', d: 65, D: 100, B: 18, Cr: 30.5, Cor: 25.2, rpm: 6300, weight: 0.4350 },
+      { model: '6014', series: '60', d: 70, D: 110, B: 20, Cr: 38.0, Cor: 31.0, rpm: 6000, weight: 0.6020 },
+      { model: '6015', series: '60', d: 75, D: 115, B: 20, Cr: 39.5, Cor: 33.5, rpm: 5600, weight: 0.6380 },
+      { model: '6016', series: '60', d: 80, D: 125, B: 22, Cr: 47.5, Cor: 40.0, rpm: 5300, weight: 0.8500 },
+      { model: '6017', series: '60', d: 85, D: 130, B: 22, Cr: 49.5, Cor: 43.0, rpm: 5000, weight: 0.8900 },
+      { model: '6018', series: '60', d: 90, D: 140, B: 24, Cr: 58.0, Cor: 49.5, rpm: 4500, weight: 1.1600 },
+      { model: '6019', series: '60', d: 95, D: 145, B: 24, Cr: 60.5, Cor: 54.0, rpm: 4300, weight: 1.2100 },
+      { model: '6020', series: '60', d: 100, D: 150, B: 24, Cr: 60.0, Cor: 54.0, rpm: 4300, weight: 1.2500 },
+      // 轻宽系列 6200
+      { model: '6200', series: '62', d: 10, D: 30, B: 9, Cr: 5.10, Cor: 2.39, rpm: 24000, weight: 0.0320 },
+      { model: '6201', series: '62', d: 12, D: 32, B: 10, Cr: 6.80, Cor: 3.05, rpm: 22000, weight: 0.0370 },
+      { model: '6202', series: '62', d: 15, D: 35, B: 11, Cr: 7.65, Cor: 3.75, rpm: 20000, weight: 0.0450 },
+      { model: '6203', series: '62', d: 17, D: 40, B: 12, Cr: 9.55, Cor: 4.80, rpm: 18000, weight: 0.0650 },
+      { model: '6204', series: '62', d: 20, D: 47, B: 14, Cr: 12.8, Cor: 6.60, rpm: 15000, weight: 0.1060 },
+      { model: '6205', series: '62', d: 25, D: 52, B: 15, Cr: 14.0, Cor: 7.85, rpm: 13000, weight: 0.1280 },
+      { model: '6206', series: '62', d: 30, D: 62, B: 16, Cr: 19.5, Cor: 11.3, rpm: 11000, weight: 0.1990 },
+      { model: '6207', series: '62', d: 35, D: 72, B: 17, Cr: 25.7, Cor: 15.3, rpm: 9500, weight: 0.2880 },
+      { model: '6208', series: '62', d: 40, D: 80, B: 18, Cr: 29.1, Cor: 17.9, rpm: 8500, weight: 0.3660 },
+      { model: '6209', series: '62', d: 45, D: 85, B: 19, Cr: 31.5, Cor: 20.4, rpm: 7500, weight: 0.4070 },
+      { model: '6210', series: '62', d: 50, D: 90, B: 20, Cr: 35.0, Cor: 23.2, rpm: 7000, weight: 0.4630 },
+      { model: '6211', series: '62', d: 55, D: 100, B: 21, Cr: 43.5, Cor: 29.2, rpm: 6300, weight: 0.6070 },
+      { model: '6212', series: '62', d: 60, D: 110, B: 22, Cr: 52.5, Cor: 36.0, rpm: 6000, weight: 0.7830 },
+      { model: '6213', series: '62', d: 65, D: 120, B: 23, Cr: 57.5, Cor: 40.0, rpm: 5300, weight: 0.9900 },
+      { model: '6214', series: '62', d: 70, D: 125, B: 24, Cr: 62.0, Cor: 44.0, rpm: 5000, weight: 1.0700 },
+      { model: '6215', series: '62', d: 75, D: 130, B: 25, Cr: 66.0, Cor: 49.5, rpm: 4800, weight: 1.1800 },
+      { model: '6216', series: '62', d: 80, D: 140, B: 26, Cr: 72.5, Cor: 53.0, rpm: 4500, weight: 1.4000 },
+      { model: '6217', series: '62', d: 85, D: 150, B: 28, Cr: 83.5, Cor: 64.0, rpm: 4300, weight: 1.7900 },
+      { model: '6218', series: '62', d: 90, D: 160, B: 30, Cr: 96.0, Cor: 71.5, rpm: 4000, weight: 2.1500 },
+      { model: '6219', series: '62', d: 95, D: 170, B: 32, Cr: 109.0, Cor: 82.0, rpm: 3600, weight: 2.6200 },
+      { model: '6220', series: '62', d: 100, D: 180, B: 34, Cr: 122.0, Cor: 93.0, rpm: 3400, weight: 3.1400 },
+      // 中宽系列 6300
+      { model: '6300', series: '63', d: 10, D: 35, B: 11, Cr: 8.10, Cor: 3.45, rpm: 22000, weight: 0.0530 },
+      { model: '6301', series: '63', d: 12, D: 37, B: 12, Cr: 9.70, Cor: 4.20, rpm: 20000, weight: 0.0600 },
+      { model: '6302', series: '63', d: 15, D: 42, B: 13, Cr: 11.4, Cor: 5.45, rpm: 17000, weight: 0.0820 },
+      { model: '6303', series: '63', d: 17, D: 47, B: 14, Cr: 13.6, Cor: 6.65, rpm: 15000, weight: 0.1150 },
+      { model: '6304', series: '63', d: 20, D: 52, B: 15, Cr: 15.9, Cor: 7.90, rpm: 13000, weight: 0.1440 },
+      { model: '6305', series: '63', d: 25, D: 62, B: 17, Cr: 20.6, Cor: 11.2, rpm: 11000, weight: 0.2320 },
+      { model: '6306', series: '63', d: 30, D: 72, B: 19, Cr: 26.7, Cor: 15.0, rpm: 9500, weight: 0.3460 },
+      { model: '6307', series: '63', d: 35, D: 80, B: 21, Cr: 33.5, Cor: 19.2, rpm: 8500, weight: 0.4570 },
+      { model: '6308', series: '63', d: 40, D: 90, B: 23, Cr: 40.5, Cor: 24.0, rpm: 7500, weight: 0.6330 },
+      { model: '6309', series: '63', d: 45, D: 100, B: 25, Cr: 53.0, Cor: 32.0, rpm: 6700, weight: 0.8330 },
+      { model: '6310', series: '63', d: 50, D: 110, B: 27, Cr: 62.0, Cor: 38.5, rpm: 6000, weight: 1.0700 },
+      { model: '6311', series: '63', d: 55, D: 120, B: 29, Cr: 71.5, Cor: 45.0, rpm: 5600, weight: 1.3700 },
+      { model: '6312', series: '63', d: 60, D: 130, B: 31, Cr: 81.5, Cor: 52.0, rpm: 5000, weight: 1.7000 },
+      { model: '6313', series: '63', d: 65, D: 140, B: 33, Cr: 92.5, Cor: 60.0, rpm: 4800, weight: 2.0800 },
+      { model: '6314', series: '63', d: 70, D: 150, B: 35, Cr: 104.0, Cor: 68.0, rpm: 4500, weight: 2.5200 },
+      { model: '6315', series: '63', d: 75, D: 160, B: 37, Cr: 113.0, Cor: 77.0, rpm: 4000, weight: 3.0200 },
+      { model: '6316', series: '63', d: 80, D: 170, B: 39, Cr: 123.0, Cor: 86.5, rpm: 3800, weight: 3.5900 },
+      { model: '6317', series: '63', d: 85, D: 180, B: 41, Cr: 133.0, Cor: 97.0, rpm: 3600, weight: 4.2300 },
+      { model: '6318', series: '63', d: 90, D: 190, B: 43, Cr: 143.0, Cor: 107.0, rpm: 3400, weight: 4.9100 },
+      { model: '6319', series: '63', d: 95, D: 200, B: 45, Cr: 153.0, Cor: 118.0, rpm: 3200, weight: 5.6700 },
+      { model: '6320', series: '63', d: 100, D: 215, B: 47, Cr: 173.0, Cor: 141.0, rpm: 3000, weight: 7.0000 },
+      // 重宽系列 6400
+      { model: '6403', series: '64', d: 17, D: 62, B: 17, Cr: 22.7, Cor: 10.8, rpm: 12000, weight: 0.2700 },
+      { model: '6404', series: '64', d: 20, D: 72, B: 19, Cr: 31.0, Cor: 15.2, rpm: 10000, weight: 0.4000 },
+      { model: '6405', series: '64', d: 25, D: 80, B: 21, Cr: 36.0, Cor: 19.3, rpm: 9000, weight: 0.5300 },
+      { model: '6406', series: '64', d: 30, D: 90, B: 23, Cr: 43.5, Cor: 23.9, rpm: 8000, weight: 0.7350 },
+      { model: '6407', series: '64', d: 35, D: 100, B: 25, Cr: 55.0, Cor: 31.0, rpm: 7000, weight: 0.9520 },
+      { model: '6408', series: '64', d: 40, D: 110, B: 27, Cr: 63.5, Cor: 36.5, rpm: 6300, weight: 1.2300 },
+      { model: '6409', series: '64', d: 45, D: 120, B: 29, Cr: 77.0, Cor: 45.0, rpm: 5600, weight: 1.5300 },
+      { model: '6410', series: '64', d: 50, D: 130, B: 31, Cr: 87.0, Cor: 52.0, rpm: 5300, weight: 1.8800 },
+      { model: '6411', series: '64', d: 55, D: 140, B: 33, Cr: 100.0, Cor: 62.0, rpm: 4800, weight: 2.2900 },
+      { model: '6412', series: '64', d: 60, D: 150, B: 35, Cr: 110.0, Cor: 71.0, rpm: 4500, weight: 2.7700 },
+      { model: '6413', series: '64', d: 65, D: 160, B: 37, Cr: 119.0, Cor: 79.0, rpm: 4300, weight: 3.3000 },
+      { model: '6414', series: '64', d: 70, D: 180, B: 42, Cr: 143.0, Cor: 104.0, rpm: 3800, weight: 4.8300 }
+    ];
+
+    const CUSTOM_BEARING_KEY = 'eng_workbench_custom_bearings';
+    function detectBearingSeries(model) {
+      const m = String(model || '').trim();
+      if (m.startsWith('618') || m.startsWith('680')) return '618';
+      if (m.startsWith('619') || m.startsWith('690')) return '619';
+      if (m.startsWith('62')) return m.length === 3 ? 'mini' : '62';
+      if (m.startsWith('63')) return m.length === 3 ? 'mini' : '63';
+      if (m.startsWith('64')) return '64';
+      if (m.startsWith('60')) return m.length === 3 ? 'mini' : '60';
+      if (m.length === 3) return 'mini';
+      return '60';
+    }
+
+    function loadCustomBearings() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_BEARING_KEY);
+        if (!raw) return;
+        const list = JSON.parse(raw);
+        if (Array.isArray(list) && list.length > 0) {
+          const existing = new Set(bearingData.map(b => String(b.model).toUpperCase()));
+          list.forEach(item => {
+            if (!existing.has(String(item.model).toUpperCase())) {
+              bearingData.unshift(item);
+              existing.add(String(item.model).toUpperCase());
+            }
+          });
+          document.getElementById('btnClearCustomBearings')?.classList.remove('hidden');
+        }
+      } catch (e) {}
+    }
+
+    function mergeAndSaveBearings(rows) {
+      let saved = [];
+      try {
+        saved = JSON.parse(localStorage.getItem(CUSTOM_BEARING_KEY) || '[]');
+      } catch (e) {}
+      const existing = new Set(bearingData.map(b => String(b.model).toUpperCase()));
+      let added = 0;
+      rows.forEach(item => {
+        const key = String(item.model || '').toUpperCase();
+        if (!key || existing.has(key)) return;
+        bearingData.unshift(item);
+        saved.unshift(item);
+        existing.add(key);
+        added++;
+      });
+      if (added > 0) {
+        try { localStorage.setItem(CUSTOM_BEARING_KEY, JSON.stringify(saved)); } catch (e) {}
+        document.getElementById('btnClearCustomBearings')?.classList.remove('hidden');
+      }
+      return added;
+    }
+
+    function matchNumericFilter(val, queryStr) {
+      const q = (queryStr || '').trim();
+      if (!q) return true;
+      if (q.includes('-') && !q.startsWith('-')) {
+        const parts = q.split('-').map(s => parseFloat(s.trim()));
+        if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+          return val >= Math.min(parts[0], parts[1]) && val <= Math.max(parts[0], parts[1]);
+        }
+      }
+      if (q.startsWith('>=')) {
+        const n = parseFloat(q.slice(2));
+        return !isNaN(n) ? val >= n : true;
+      }
+      if (q.startsWith('<=')) {
+        const n = parseFloat(q.slice(2));
+        return !isNaN(n) ? val <= n : true;
+      }
+      const exact = parseFloat(q);
+      if (!isNaN(exact)) {
+        return Math.abs(val - exact) < 1e-6;
+      }
+      return true;
+    }
+
+    function renderBearings() {
+      const tbody = document.getElementById('bearingTableBody');
+      const emptyEl = document.getElementById('bearingEmpty');
+      const badgeEl = document.getElementById('bearingCountBadge');
+      if (!tbody) return;
+
+      const modelKw = (document.getElementById('bModelInput')?.value || '').trim().toLowerCase();
+      const seriesVal = document.getElementById('bSeriesSelect')?.value || 'all';
+      const innerStr = document.getElementById('bInnerInput')?.value || '';
+      const outerStr = document.getElementById('bOuterInput')?.value || '';
+      const widthStr = document.getElementById('bWidthInput')?.value || '';
+
+      const filtered = bearingData.filter(item => {
+        if (modelKw && !String(item.model).toLowerCase().includes(modelKw)) return false;
+        if (seriesVal !== 'all' && item.series !== seriesVal) return false;
+        if (!matchNumericFilter(item.d, innerStr)) return false;
+        if (!matchNumericFilter(item.D, outerStr)) return false;
+        if (!matchNumericFilter(item.B, widthStr)) return false;
+        return true;
+      });
+
+      if (badgeEl) badgeEl.textContent = `共 ${filtered.length} 条`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr class="hover:bg-blue-50/40 transition-colors">
+          <td class="px-4 py-2.5 font-semibold text-slate-900">${item.model}</td>
+          <td class="px-4 py-2.5 text-xs text-slate-500">${seriesLabelMap[item.series] || item.series}</td>
+          <td class="px-4 py-2.5 text-right font-medium text-blue-700">${item.d}</td>
+          <td class="px-4 py-2.5 text-right text-slate-700">${item.D}</td>
+          <td class="px-4 py-2.5 text-right text-slate-700">${item.B}</td>
+          <td class="px-4 py-2.5 text-right text-slate-700">${item.Cr ?? '-'}</td>
+          <td class="px-4 py-2.5 text-right text-slate-700">${item.Cor ?? '-'}</td>
+          <td class="px-4 py-2.5 text-right text-slate-600">${item.rpm ? item.rpm.toLocaleString() : '-'}</td>
+          <td class="px-4 py-2.5 text-right text-slate-500">${item.weight ?? '-'}</td>
+          <td class="px-4 py-2.5 text-center">
+            <button type="button" data-copy-bearing="${item.model} (${item.d}×${item.D}×${item.B}mm)" class="b-copy-btn px-2.5 py-1 rounded border border-slate-200 bg-white hover:border-blue-300 hover:text-blue-700 text-xs text-slate-600 transition-colors">
+              复制规格
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('.b-copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copyBearing;
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(`已复制：${text}`);
+        });
+      });
+    }
+
+    ['bModelInput', 'bSeriesSelect', 'bInnerInput', 'bOuterInput', 'bWidthInput'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', renderBearings);
+        el.addEventListener('change', renderBearings);
+      }
+    });
+
+    document.querySelectorAll('.b-quick-d').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dVal = btn.dataset.quickD;
+        const innerEl = document.getElementById('bInnerInput');
+        if (innerEl) {
+          innerEl.value = innerEl.value === dVal ? '' : dVal;
+          renderBearings();
+        }
+      });
+    });
+
+    const btnResetBearing = document.getElementById('btnResetBearing');
+    if (btnResetBearing) {
+      btnResetBearing.addEventListener('click', () => {
+        ['bModelInput', 'bInnerInput', 'bOuterInput', 'bWidthInput'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.value = '';
+        });
+        const sEl = document.getElementById('bSeriesSelect');
+        if (sEl) sEl.value = 'all';
+        renderBearings();
+        showToast('已重置轴承筛选条件');
+      });
+    }
+
+    const bearingFileInput = document.getElementById('bearingFileInput');
+    if (bearingFileInput) {
+      bearingFileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const isExcel = /\.(xlsx|xls)$/i.test(file.name);
+
+        const parseRows = (matrix) => {
+          const items = [];
+          matrix.forEach((cols, idx) => {
+            if (!cols || cols.length < 4) return;
+            const model = String(cols[0] ?? '').trim();
+            const d = parseFloat(cols[1]);
+            const D = parseFloat(cols[2]);
+            const B = parseFloat(cols[3]);
+            if (idx === 0 && (isNaN(d) || isNaN(D) || !model)) return;
+            if (!model || isNaN(d) || isNaN(D) || isNaN(B)) return;
+            items.push({
+              model,
+              series: detectBearingSeries(model),
+              d,
+              D,
+              B,
+              Cr: cols[4] !== undefined && cols[4] !== '' ? (parseFloat(cols[4]) || null) : null,
+              Cor: cols[5] !== undefined && cols[5] !== '' ? (parseFloat(cols[5]) || null) : null,
+              rpm: cols[6] !== undefined && cols[6] !== '' ? (parseFloat(cols[6]) || null) : null,
+              weight: cols[7] !== undefined && cols[7] !== '' ? (parseFloat(cols[7]) || null) : null
+            });
+          });
+          const added = mergeAndSaveBearings(items);
+          renderBearings();
+          showToast(added > 0 ? `成功导入并永久保存 ${added} 条轴承记录` : '未新增记录（可能全部已存在或列顺序不符：型号,d,D,B）', added === 0);
+          bearingFileInput.value = '';
+        };
+
+        if (isExcel && typeof XLSX !== 'undefined') {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const wb = XLSX.read(ev.target.result, { type: 'array' });
+              const allRows = [];
+              wb.SheetNames.forEach(sheetName => {
+                const ws = wb.Sheets[sheetName];
+                const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                allRows.push(...matrix);
+              });
+              parseRows(allRows);
+            } catch (err) {
+              showToast('Excel 解析失败，请确认文件未加密或另存为 CSV', true);
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        } else {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const text = String(ev.target?.result || '');
+            const matrix = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line =>
+              line.split(/[,\t;]+/).map(c => c.replace(/^["']|["']$/g, '').trim())
+            );
+            parseRows(matrix);
+          };
+          reader.readAsText(file, 'utf-8');
+        }
+      });
+    }
+
+    document.getElementById('btnClearCustomBearings')?.addEventListener('click', () => {
+      try { localStorage.removeItem(CUSTOM_BEARING_KEY); } catch (e) {}
+      location.reload();
+    });
+
+    // ============ 模块四：云端与本地历史记录 ============
+    function initStorageStatus() {
+      const dot = document.getElementById('cloudStatusDot');
+      const text = document.getElementById('cloudStatusText');
+      const uidEl = document.getElementById('displayUserId');
+      try {
+        const saved = localStorage.getItem('eng_workbench_history');
+        if (saved) historyRecords = JSON.parse(saved);
+      } catch (e) {}
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      if (text) text.textContent = '本地持久化已就绪';
+      if (uidEl) uidEl.textContent = 'Local-Session (自动保存)';
+      renderHistoryList();
+    }
+
+    function persistHistory() {
+      try {
+        localStorage.setItem('eng_workbench_history', JSON.stringify(historyRecords));
+      } catch (e) {}
+      renderHistoryList();
+    }
+
+    function renderHistoryList() {
+      const listEl = document.getElementById('historyList');
+      const emptyEl = document.getElementById('historyEmpty');
+      const badgeEl = document.getElementById('historyCountBadge');
+      if (badgeEl) badgeEl.textContent = historyRecords.length;
+      if (!listEl) return;
+
+      if (historyRecords.length === 0) {
+        listEl.innerHTML = '';
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add('hidden');
+
+      listEl.innerHTML = historyRecords.map((rec, idx) => `
+        <div class="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">
+          <div>
+            <p class="text-sm font-semibold text-slate-900">${rec.name || '未命名计算'}</p>
+            <p class="text-xs text-slate-500 mt-0.5">
+              ${rec.shapeName} · ${rec.massRaw}${rec.massUnit} · ${rec.rpm} RPM · 推荐扭矩 <strong class="text-blue-700">${formatSmart(rec.recTorqueNm, 4)} N·m</strong>
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-load-idx="${idx}" class="hist-load-btn px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-medium transition-colors">回填参数</button>
+            <button type="button" data-del-idx="${idx}" class="hist-del-btn px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-slate-500 text-xs transition-colors">删除</button>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.hist-load-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = historyRecords[Number(btn.dataset.loadIdx)];
+          if (!rec) return;
+          elShape.value = rec.shape || 'cylinder';
+          elMass.value = rec.massRaw ?? 0;
+          elMassUnit.value = rec.massUnit || 'g';
+          elDim1.value = rec.dim1 ?? 0;
+          elDim2.value = rec.dim2 ?? 0;
+          elDimUnit.value = rec.dimUnit || 'mm';
+          elRpm.value = rec.rpm ?? 0;
+          elTime.value = rec.accTime ?? 0;
+          elSf.value = rec.sf ?? 0;
+          elFriction.value = rec.frictionNm ?? 0;
+          elMount.value = rec.mount || 'vertical';
+          elDriveType.value = rec.driveType || 'open_loop';
+          elMotorMargin.value = rec.marginRatio || '2.0';
+          elEcc.value = rec.eccMm ?? 0;
+          calculateMotor();
+          switchTab('motor');
+          showToast(`已回填：${rec.name}`);
+        });
+      });
+
+      listEl.querySelectorAll('.hist-del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          historyRecords.splice(Number(btn.dataset.delIdx), 1);
+          persistHistory();
+          showToast('已删除记录');
+        });
+      });
+    }
+
+    const saveModal = document.getElementById('saveModal');
+    const recordNameInput = document.getElementById('recordNameInput');
+    document.getElementById('btnOpenSaveModal')?.addEventListener('click', () => {
+      if (saveModal) {
+        saveModal.classList.remove('hidden');
+        saveModal.classList.add('flex');
+        if (recordNameInput) {
+          recordNameInput.value = `${currentCalc.shapeName} ${currentCalc.massRaw}${currentCalc.massUnit} ${currentCalc.rpm}RPM`;
+          recordNameInput.focus();
+        }
+      }
+    });
+    document.getElementById('btnCancelSave')?.addEventListener('click', () => {
+      saveModal?.classList.add('hidden');
+      saveModal?.classList.remove('flex');
+    });
+    document.getElementById('btnConfirmSave')?.addEventListener('click', () => {
+      const name = (recordNameInput?.value || '').trim() || '未命名工况';
+      historyRecords.unshift({ ...currentCalc, name, savedAt: new Date().toLocaleString() });
+      persistHistory();
+      saveModal?.classList.add('hidden');
+      saveModal?.classList.remove('flex');
+      showToast('已保存到历史记录');
+    });
+
+    // 页面初始化
+    loadCustomBearings();
+    calculateMotor();
+    renderConvCategories();
+    renderConvPanel();
+    renderBearings();
+    initStorageStatus();
+  </script>
+</body>
+</html>
