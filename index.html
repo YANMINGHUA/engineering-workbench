@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工程计算与电机选型云端工作台</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Inter 字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* 等宽数字，防止实时计算时跳动 */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* 隐藏 number input 默认箭头 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Logo 与标题 -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 shadow-inner">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight truncate">工程计算与电机选型云端工作台</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">扭矩计算 · 智能选型 · 多维单位换算 · 云端同步</p>
+        </div>
+      </div>
+
+      <!-- 云端连接状态指示 -->
+      <div id="cloudStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-medium shrink-0">
+        <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="cloudStatusText" class="text-slate-300">正在连接云端...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主标签页切换栏 -->
+  <div class="bg-white border-b border-slate-200 sticky top-16 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <nav class="flex space-x-1 sm:space-x-6 overflow-x-auto no-scrollbar" aria-label="功能模块">
+        <button data-tab="motor" class="tab-btn active-tab py-3.5 px-3 sm:px-2 text-sm font-medium border-b-2 border-blue-600 text-blue-700 flex items-center gap-2 whitespace-nowrap transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          电机扭矩计算与选型
+        </button>
+        <button data-tab="converter" class="tab-btn py-3.5 px-3 sm:px-2 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+          多维度单位换算器
+        </button>
+        <button data-tab="history" class="tab-btn py-3.5 px-3 sm:px-2 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+          </svg>
+          云端历史记录
+          <span id="historyCountBadge" class="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-600 font-semibold">0</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ==================== 模块一：电机扭矩计算与选型建议 ==================== -->
+    <section id="tab-motor" class="tab-panel">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左侧：参数输入面板 -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
+              工况参数输入
+            </h2>
+            <button id="btnResetMotor" type="button" class="text-xs text-slate-500 hover:text-blue-600 font-medium transition-colors">
+              恢复默认值
+            </button>
+          </div>
+
+          <div class="space-y-4">
+            <!-- 物体形状 -->
+            <div>
+              <label for="shapeSelect" class="block text-xs font-medium text-slate-600 mb-1.5">物体形状（绕中心轴转动）</label>
+              <select id="shapeSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="cylinder">实心圆柱体 / 圆盘 (I = 0.5·m·r²)</option>
+                <option value="ring">空心圆环 / 圆筒 (I = 0.5·m·(R²+r²))</option>
+                <option value="sphere">实心球体 (I = 0.4·m·r²)</option>
+                <option value="cuboid">长方体绕中心轴 (I = 1/12·m·(a²+b²))</option>
+              </select>
+            </div>
+
+            <!-- 质量 -->
+            <div>
+              <label for="massInput" class="block text-xs font-medium text-slate-600 mb-1.5">物体质量 m</label>
+              <div class="flex rounded-lg border border-slate-300 overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                <input id="massInput" type="number" step="any" min="0" value="1000" class="flex-1 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:outline-none" />
+                <select id="massUnit" class="bg-slate-100 border-l border-slate-300 px-3 text-sm font-medium text-slate-700 focus:outline-none">
+                  <option value="g" selected>g</option>
+                  <option value="kg">kg</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 动态尺寸输入区 -->
+            <div id="dimRowPrimary">
+              <label id="dim1Label" for="dim1Input" class="block text-xs font-medium text-slate-600 mb-1.5">半径 r</label>
+              <div class="flex rounded-lg border border-slate-300 overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                <input id="dim1Input" type="number" step="any" min="0" value="60" class="flex-1 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:outline-none" />
+                <select id="dimUnit" class="bg-slate-100 border-l border-slate-300 px-3 text-sm font-medium text-slate-700 focus:outline-none">
+                  <option value="mm" selected>mm</option>
+                  <option value="cm">cm</option>
+                  <option value="m">m</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="dimRowSecondary" class="hidden">
+              <label id="dim2Label" for="dim2Input" class="block text-xs font-medium text-slate-600 mb-1.5">内半径 r</label>
+              <div class="flex rounded-lg border border-slate-300 overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                <input id="dim2Input" type="number" step="any" min="0" value="30" class="flex-1 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:outline-none" />
+                <span id="dim2UnitMirror" class="bg-slate-100 border-l border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-500">mm</span>
+              </div>
+            </div>
+
+            <!-- 目标转速 & 加速时间 -->
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label for="rpmInput" class="block text-xs font-medium text-slate-600 mb-1.5">目标转速 (RPM)</label>
+                <input id="rpmInput" type="number" step="any" min="0" value="60" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              </div>
+              <div>
+                <label for="timeInput" class="block text-xs font-medium text-slate-600 mb-1.5">加速时间 t (秒)</label>
+                <input id="timeInput" type="number" step="any" min="0.01" value="1" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              </div>
+            </div>
+
+            <!-- 安全系数 & 额外阻力矩 -->
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label for="sfInput" class="block text-xs font-medium text-slate-600 mb-1.5">安全系数 (SF)</label>
+                <input id="sfInput" type="number" step="0.1" min="1" value="2.0" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              </div>
+              <div>
+                <label for="frictionInput" class="block text-xs font-medium text-slate-600 mb-1.5">额外阻力矩 (N·m)</label>
+                <input id="frictionInput" type="number" step="any" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              </div>
+            </div>
+
+            <!-- 放置方式 -->
+            <div>
+              <label for="mountSelect" class="block text-xs font-medium text-slate-600 mb-1.5">放置与受力方式</label>
+              <select id="mountSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                <option value="vertical">垂直放置（重心在转轴上，主要关注轴向承重）</option>
+                <option value="horizontal_eccentric">水平偏心放置（需额外克服重力矩 m·g·L）</option>
+              </select>
+            </div>
+
+            <!-- 电机驱动特性（用于空载与负载转速掉速估算） -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="driveTypeSelect" class="block text-xs font-medium text-slate-600 mb-1.5">电机驱动与稳速特性</label>
+                <select id="driveTypeSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                  <option value="open_loop">普通直流有刷 / 开环无刷（线性掉速）</option>
+                  <option value="closed_loop">闭环无刷 / 步进 / 伺服（恒速无掉速）</option>
+                </select>
+              </div>
+              <div>
+                <label for="motorMarginRatio" class="block text-xs font-medium text-slate-600 mb-1.5">所选电机实际扭矩余量</label>
+                <select id="motorMarginRatio" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                  <option value="1.0">刚好卡在额定扭矩 (1× 额定，掉速约20%)</option>
+                  <option value="2.0" selected>常规留余量选型 (2× 额定，掉速约10%)</option>
+                  <option value="5.0">大余量选型 (≥5× 额定，掉速≤4%)</option>
+                  <option value="10.0">超大余量选型 (≥10× 额定，掉速≤2%)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 偏心距（仅水平偏心时显示） -->
+            <div id="eccentricRow" class="hidden">
+              <label for="eccentricInput" class="block text-xs font-medium text-slate-600 mb-1.5">重心偏心距 L (mm)</label>
+              <input id="eccentricInput" type="number" step="any" min="0" value="20" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+              <p class="mt-1 text-[11px] text-amber-600">重力矩按最大水平力臂计算：Tg = m × 9.81 × L</p>
+            </div>
+
+            <!-- 保存至云端按钮 -->
+            <div class="pt-3 border-t border-slate-100">
+              <button id="btnOpenSaveModal" type="button" class="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                保存本次计算到云端记录
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：实时计算结果与智能选型建议 -->
+        <div class="lg:col-span-7 space-y-6">
+          
+          <!-- 运动学核心指标 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-xs font-medium text-slate-500">转动惯量 I</p>
+              <p id="resInertia" class="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">0.001800</p>
+              <p class="text-xs text-slate-400 mt-0.5">kg·m²</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-xs font-medium text-slate-500">目标角速度 ω</p>
+              <p id="resOmega" class="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">6.283</p>
+              <p class="text-xs text-slate-400 mt-0.5">rad/s</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-xs font-medium text-slate-500">角加速度 α</p>
+              <p id="resAlpha" class="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">6.283</p>
+              <p class="text-xs text-slate-400 mt-0.5">rad/s²</p>
+            </div>
+          </div>
+
+          <!-- 扭矩结果卡片 -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-slate-900 px-5 py-3.5 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">扭矩计算结果（多单位实时对照）</h3>
+              <span id="sfBadge" class="text-[11px] font-medium px-2 py-0.5 rounded bg-blue-600/30 text-blue-200 border border-blue-500/30">安全系数 2.0×</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-5 py-3 font-medium">项目</th>
+                    <th class="px-4 py-3 font-medium text-right">N·m</th>
+                    <th class="px-4 py-3 font-medium text-right">N·cm</th>
+                    <th class="px-4 py-3 font-medium text-right">kg·cm</th>
+                    <th class="px-5 py-3 font-medium text-right">oz·in</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  <tr class="hover:bg-slate-50/60">
+                    <td class="px-5 py-3.5 font-medium text-slate-700">理论最小扭矩</td>
+                    <td id="minNm" class="px-4 py-3.5 text-right font-semibold text-slate-900">0.0113</td>
+                    <td id="minNcm" class="px-4 py-3.5 text-right text-slate-700">1.13</td>
+                    <td id="minKgcm" class="px-4 py-3.5 text-right text-slate-700">0.115</td>
+                    <td id="minOzin" class="px-5 py-3.5 text-right text-slate-700">1.60</td>
+                  </tr>
+                  <tr class="bg-blue-50/60">
+                    <td class="px-5 py-4 font-semibold text-blue-900">推荐选型扭矩</td>
+                    <td id="recNm" class="px-4 py-4 text-right font-bold text-blue-700 text-base">0.0226</td>
+                    <td id="recNcm" class="px-4 py-4 text-right font-semibold text-blue-700">2.26</td>
+                    <td id="recKgcm" class="px-4 py-4 text-right font-semibold text-blue-700">0.231</td>
+                    <td id="recOzin" class="px-5 py-4 text-right font-semibold text-blue-700">3.20</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="px-5 py-2.5 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
+              <span>计算公式：T = I · α + Tf + Tg</span>
+              <span id="extraTorqueNote">当前无额外阻力矩与偏心重力矩</span>
+            </div>
+          </div>
+
+          <!-- 空载转速 vs 负载转速核算卡片 -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <span class="w-1.5 h-4 bg-indigo-600 rounded-full"></span>
+                空载转速 vs 负载转速核算（掉速修正）
+              </h3>
+              <span id="speedDropBadge" class="text-[11px] font-medium px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">线性特性 n = n₀(1 - T/T_stall)</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
+              <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+                <p class="text-[11px] text-slate-500">预期峰值掉速幅度</p>
+                <p id="resSpeedDropPct" class="mt-1 text-lg font-bold text-slate-900">10.0%</p>
+                <p id="resSpeedDropNote" class="text-[11px] text-slate-400 mt-0.5">按额定点20%掉速线性估算</p>
+              </div>
+              <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+                <p class="text-[11px] text-slate-500">若买标称 <span id="targetRpmMirror">60</span> RPM 电机</p>
+                <p id="resLoadedRpm" class="mt-1 text-lg font-bold text-amber-700">54.0 RPM</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">带载实际转速估算</p>
+              </div>
+              <div class="rounded-lg bg-indigo-50/70 border border-indigo-200 p-3">
+                <p class="text-[11px] text-indigo-700 font-medium">建议选购空载标称转速 n₀</p>
+                <p id="resNoLoadRpm" class="mt-1 text-lg font-bold text-indigo-700">66.7 RPM</p>
+                <p class="text-[11px] text-indigo-500 mt-0.5">补偿掉速后可达目标转速</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 智能选型建议卡片 -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2 mb-4">
+              <span class="w-1.5 h-5 bg-emerald-600 rounded-full"></span>
+              智能电机选型与机械结构建议
+            </h3>
+
+            <!-- 推荐电机列表 -->
+            <div id="motorRecommendations" class="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 结构提醒 -->
+            <div id="structuralAdvice" class="rounded-lg bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed space-y-1.5">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模块二：多维度工程单位换算器 ==================== -->
+    <section id="tab-converter" class="tab-panel hidden">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="flex flex-col md:flex-row">
+          <!-- 分类侧边栏 / 移动端顶部栏（含快速搜索框） -->
+          <div class="md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 p-3 flex flex-col gap-2.5 shrink-0">
+            <!-- 分类快速搜索框 -->
+            <div class="relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+              </svg>
+              <input id="convSearchInput" type="text" placeholder="搜索 30 个换算类别或单位..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
+            </div>
+            <!-- 类别统计标签 -->
+            <div class="flex items-center justify-between px-1 text-[11px] text-slate-500">
+              <span>工程类别导航</span>
+              <span id="convTotalBadge" class="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 font-semibold">30</span>
+            </div>
+            <!-- 30 类别按钮列表 -->
+            <div id="convCatList" class="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto md:max-h-[540px] pr-0.5 pb-1 md:pb-0">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+          </div>
+
+          <!-- 右侧实时换算网格 -->
+          <div class="flex-1 p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 id="convTitle" class="text-base font-semibold text-slate-900">长度单位实时换算</h2>
+                  <span id="convBadge" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200"></span>
+                </div>
+                <p id="convSubtitle" class="text-xs text-slate-500 mt-0.5">在任意输入框中输入数值，其他单位将实时同步更新，点击右侧按钮可一键复制</p>
+              </div>
+              <button id="btnClearConv" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                清空数值
+              </button>
+            </div>
+
+            <!-- 复合类别子标签切换区（电气 / 电磁 / 流量） -->
+            <div id="convSubTabs" class="hidden mb-4 inline-flex flex-wrap gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 特殊说明提示条（如存储 1024 进制、硬度 ASTM E140、声音对数参考说明） -->
+            <div id="convNotice" class="hidden mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 flex items-start gap-2">
+              <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span id="convNoticeText"></span>
+            </div>
+
+            <div id="convGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <!-- 由 JS 动态渲染 -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模块三：云端历史记录 ==================== -->
+    <section id="tab-history" class="tab-panel hidden">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900">云端历史记录与同步</h2>
+            <p class="text-xs text-slate-500 mt-0.5">当前用户 / 会话标识：<span id="displayUserId" class="font-mono text-slate-700">正在初始化...</span></p>
+          </div>
+        </div>
+        <div id="historyEmpty" class="py-12 px-4 text-center text-slate-400 text-sm">
+          暂无保存的计算记录，请在「电机扭矩计算与选型」页面点击保存。
+        </div>
+        <div id="historyList" class="divide-y divide-slate-100">
+          <!-- 由 JS 动态渲染 -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 保存记录弹窗 -->
+  <div id="saveModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-6">
+      <h3 class="text-base font-semibold text-slate-900 mb-1">保存计算记录</h3>
+      <p class="text-xs text-slate-500 mb-4">为本次工况参数命名，方便日后一键回填。</p>
+      <input id="recordNameInput" type="text" placeholder="例如：圆盘转盘 1kg 60RPM" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 mb-5" />
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelSave" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors">取消</button>
+        <button id="btnConfirmSave" type="button" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors">确认保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-all duration-200"></div>
+
+  <script>
+    // ============ 通用状态与提示 ============
+    let currentCalc = {};
+    let historyRecords = [];
+    let cloudReady = false;
+    let currentUser = null;
+    let db = null;
+    let auth = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'engineering-workbench';
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg text-white text-xs font-medium shadow-lg transition-all duration-200 ${isError ? 'bg-rose-600' : 'bg-slate-900'} opacity-100`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none');
+        toast.classList.remove('opacity-100');
+      }, 2200);
+    }
+
+    function formatSmart(val, decimals = 4) {
+      if (!isFinite(val) || isNaN(val)) return '0';
+      if (val === 0) return '0';
+      const abs = Math.abs(val);
+      if (abs >= 1e5 || abs < 1e-4) return val.toExponential(3);
+      return Number(val.toFixed(decimals)).toString();
+    }
+
+    // ============ 标签页切换 ============
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-blue-600', isActive);
+        btn.classList.toggle('text-blue-700', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // ============ 模块一：电机扭矩计算与选型 ============
+    const elShape = document.getElementById('shapeSelect');
+    const elMass = document.getElementById('massInput');
+    const elMassUnit = document.getElementById('massUnit');
+    const elDim1 = document.getElementById('dim1Input');
+    const elDim2 = document.getElementById('dim2Input');
+    const elDimUnit = document.getElementById('dimUnit');
+    const elDimRow2 = document.getElementById('dimRowSecondary');
+    const elDim1Label = document.getElementById('dim1Label');
+    const elDim2Label = document.getElementById('dim2Label');
+    const elDim2UnitMirror = document.getElementById('dim2UnitMirror');
+    const elRpm = document.getElementById('rpmInput');
+    const elTime = document.getElementById('timeInput');
+    const elSf = document.getElementById('sfInput');
+    const elFriction = document.getElementById('frictionInput');
+    const elMount = document.getElementById('mountSelect');
+    const elDriveType = document.getElementById('driveTypeSelect');
+    const elMotorMargin = document.getElementById('motorMarginRatio');
+    const elEccRow = document.getElementById('eccentricRow');
+    const elEcc = document.getElementById('eccentricInput');
+
+    const shapeNameMap = {
+// ... existing code ... -->
+      const extraNote = [];
+      if (frictionNm > 0) extraNote.push(`额外阻力矩 ${frictionNm} N·m`);
+      if (eccTorque > 0) extraNote.push(`偏心重力矩 ${formatSmart(eccTorque, 4)} N·m`);
+      document.getElementById('extraTorqueNote').textContent = extraNote.length ? `已包含：${extraNote.join('、')}` : '当前无额外阻力矩与偏心重力矩';
+
+      // 空载转速 vs 负载转速掉速估算（默认额定负载点掉速约 20%，堵转扭矩约为额定扭矩的 5 倍）
+      const driveType = elDriveType.value;
+      const marginRatio = Math.max(0.5, parseFloat(elMotorMargin.value) || 2.0);
+      const RATED_DROP = 0.20; // 1倍额定扭矩下的典型掉速比例 20%
+      const dropRatio = driveType === 'closed_loop' ? 0 : Math.min(0.85, RATED_DROP / marginRatio);
+      const actualLoadedRpm = rpm * (1 - dropRatio);
+      const recommendedNoLoadRpm = dropRatio >= 0.99 ? rpm : rpm / (1 - dropRatio);
+
+      document.getElementById('targetRpmMirror').textContent = formatSmart(rpm, 1);
+      document.getElementById('resSpeedDropPct').textContent = `${(dropRatio * 100).toFixed(1)}%`;
+      document.getElementById('resLoadedRpm').textContent = `${formatSmart(actualLoadedRpm, 1)} RPM`;
+      document.getElementById('resNoLoadRpm').textContent = `${formatSmart(recommendedNoLoadRpm, 1)} RPM`;
+      if (driveType === 'closed_loop') {
+        document.getElementById('speedDropBadge').textContent = '闭环 / 步进恒速驱动（0 掉速）';
+        document.getElementById('resSpeedDropNote').textContent = '额定扭矩内由控制器自动稳速';
+      } else {
+        document.getElementById('speedDropBadge').textContent = '线性特性 n = n₀(1 - T/T_stall)';
+        document.getElementById('resSpeedDropNote').textContent = `按 ${marginRatio}× 扭矩余量线性估算`;
+      }
+
+      // 生成电机选型建议
+      const recBox = document.getElementById('motorRecommendations');
+// ... existing code ... -->
+      currentCalc = {
+        shape,
+        shapeName: shapeNameMap[shape] || shape,
+        massRaw,
+        massUnit,
+        dim1: dim1Raw,
+        dim2: dim2Raw,
+        dimUnit,
+        rpm,
+        accTime,
+        sf,
+        frictionNm,
+        mount,
+        driveType,
+        marginRatio,
+        recommendedNoLoadRpm,
+        eccMm,
+        minTorqueNm,
+        recTorqueNm,
+        primarySuggestion: suggestions[0].name
+      };
+    }
+
+    [elShape, elMass, elMassUnit, elDim1, elDim2, elDimUnit, elRpm, elTime, elSf, elFriction, elMount, elDriveType, elMotorMargin, elEcc].forEach(el => {
+      el.addEventListener('input', calculateMotor);
+      el.addEventListener('change', calculateMotor);
+    });
+
+    document.getElementById('btnResetMotor').addEventListener('click', () => {
+      elShape.value = 'cylinder';
+      elMass.value = 1000;
+      elMassUnit.value = 'g';
+      elDim1.value = 60;
+      elDim2.value = 30;
+      elDimUnit.value = 'mm';
+      elRpm.value = 60;
+      elTime.value = 1;
+      elSf.value = 2.0;
+      elFriction.value = 0;
+      elMount.value = 'vertical';
+      elDriveType.value = 'open_loop';
+      elMotorMargin.value = '2.0';
+      elEcc.value = 20;
+      calculateMotor();
+      showToast('已恢复默认工况参数');
+    });
+
+    // ============ 模块二：多维度工程单位换算器（完整 30 类别） ============
+// ... existing code ... -->
+          elSf.value = rec.sf ?? 2.0;
+          elFriction.value = rec.frictionNm ?? 0;
+          elMount.value = rec.mount || 'vertical';
+          elDriveType.value = rec.driveType || 'open_loop';
+          elMotorMargin.value = String(rec.marginRatio ?? '2.0');
+          elEcc.value = rec.eccMm ?? 20;
+          calculateMotor();
+          switchTab('motor');
+// ... existing code ... -->
